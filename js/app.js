@@ -373,7 +373,7 @@ const poseNow = (node) => standOf(node).pose;
 function costOf(node, tr = tree()) {
   let n = 0;
   for (const leaf of tr.leavesOf(node)) {
-    if (tr.isHidden(leaf)) continue;
+    if (tr.isHidden(leaf) || leaf.preset) continue; // (one of the game's own effects is no particle of the studio's: effectsOf counts those)
     const points = leaf.shape === 'point' ? 1 : localPoints(leaf).length;
     // (a piece can be for other points than the ones the object starts with: a key changed its shape)
     const cost = (play) => planOf(leaf, play).pieces.reduce((sum, piece) => sum + (piece.pts ? piece.pts.length : points), 0);
@@ -1396,6 +1396,9 @@ function particlesOf(objects) {
   return tr.leaves().reduce((n, leaf) => n + costOf(leaf, tr), 0);
 }
 
+/** How many of the game's own effects a scene plays (js/presets.js). */
+const effectsOf = (objects) => sceneTree(objects).leaves().filter((leaf) => leaf.preset).length;
+
 function makeArray() {
   const nodes = selectedNodes();
   if (!nodes.length) return;
@@ -1454,7 +1457,9 @@ function arraySection(nodes) {
     if (trial.error !== undefined) said.textContent = trial.error;
     else {
       const more = particlesOf(trial.objects) - particlesOf(state.objects);
-      said.textContent = `Makes ${trial.made} ${trial.made === 1 ? 'copy' : 'copies'}: ${plural(more, 'particle')} more.${canHover() && !isSmall() ? ' The 3D view shows them while the mouse is here.' : ''}`;
+      const effects = effectsOf(trial.objects) - effectsOf(state.objects);
+      const what = [more || !effects ? plural(more, 'particle') : '', effects ? plural(effects, 'game effect') : ''].filter(Boolean).join(' and ');
+      said.textContent = `Makes ${trial.made} ${trial.made === 1 ? 'copy' : 'copies'}: ${what} more.${canHover() && !isSmall() ? ' The 3D view shows them while the mouse is here.' : ''}`;
     }
   };
   /** A number, a choice or a tick was changed by hand. */
@@ -1614,7 +1619,7 @@ function severalSelected(nodes) {
         h('button', { class: 'primary', onclick: groupSelected, title: 'Ctrl+G' }, 'Group'),
         h('button', { onclick: duplicateSelected, title: 'Ctrl+D' }, 'Duplicate'),
         h('button', { onclick: showArray, title: 'Copies in a row, a grid or a ring (A)' }, 'Array'),
-        nodes.every((n) => !isGroup(n)) ? h('button', { onclick: joinSelected, title: 'One shape made of loose points out of all of them' }, 'Join') : null,
+        nodes.every((n) => !isGroup(n) && !n.preset) ? h('button', { onclick: joinSelected, title: 'One shape made of loose points out of all of them' }, 'Join') : null,
         h('button', { onclick: () => { for (const n of nodes) n.hidden = !hidden; commit(); renderInspector(); refresh(); } }, hidden ? 'Show' : 'Hide'),
         h('button', { class: 'danger', onclick: () => removeSelected(), title: 'Delete' }, 'Delete')),
       note('Group them to move, turn and resize them as one, and to give them keys together.')),
@@ -2099,7 +2104,8 @@ function writeText() {
 /** The two shapes a morph is for, the one that changes first (the order they were selected in). null when it is not two shapes. */
 function morphPair() {
   const picked = state.selection.map(nodeOf).filter(Boolean);
-  return picked.length === 2 && picked.every((n) => !isGroup(n)) ? picked : null;
+  // (one of the game's own effects is not made of particles: there is nothing to fly from one shape to the other)
+  return picked.length === 2 && picked.every((n) => !isGroup(n) && !n.preset) ? picked : null;
 }
 
 function makeMorph() {
@@ -2144,7 +2150,11 @@ function morphSection() {
  */
 function morphTool() {
   if (!morphPair()) {
-    toast(`Morph turns one shape into another. ${state.objects.filter((o) => !isGroup(o)).length < 2
+    if (state.selection.map(nodeOf).some((n) => n && n.preset)) {
+      toast('A game effect cannot be morphed: the game plays it as it is. Select two shapes.');
+      return;
+    }
+    toast(`Morph turns one shape into another. ${state.objects.filter((o) => !isGroup(o) && !o.preset).length < 2
       ? 'Add two shapes first.' : byFinger ? 'Switch on "Several" above the Scene list, tap the shape that changes, then the shape it turns into.' : 'Select the shape that changes, then Ctrl+click the shape it turns into.'}`);
     return;
   }
@@ -2411,13 +2421,15 @@ function renderTimeline() {
   const chosen = new Set(state.selection);
   const rows = tr.rows(true).map(({ node, depth }) => {
     const group = isGroup(node);
-    const { start } = tr.span(node);
-    const lasts = tr.onceOf(node);
+    // (one of the game's own effects is played at the click, whatever it or its groups say about time: its row says so)
+    const fx = !group && !!node.preset;
+    const start = fx ? 0 : tr.span(node).start;
+    const lasts = fx ? node.life / LIFE_PER_SECOND : tr.onceOf(node);
     const echoes = [];
-    for (let i = 1; i < node.repeat && i <= 24; i++) echoes.push(start + i * node.every);
+    for (let i = 1; !fx && i < node.repeat && i <= 24; i++) echoes.push(start + i * node.every);
     return {
-      id: node.id, name: node.name, depth, group, open: node.open !== false, hidden: tr.isHidden(node), selected: chosen.has(node.id),
-      start, end: start + lasts, lasts, keys: node.keys.map((k) => start + k.t), echoes,
+      id: node.id, name: node.name, depth, group, fx, open: node.open !== false, hidden: tr.isHidden(node), selected: chosen.has(node.id),
+      start, end: start + lasts, lasts, keys: fx ? [] : node.keys.map((k) => start + k.t), echoes,
       // the key under the time marker; close to a key counts, as no other key can be made there
       here: node.id === state.selected ? keyAt({ keys: node.keys, start: 0 }, standOf(node, tr).local, NEAR_KEY) : null,
       fadeIn: !group && node.fadeIn, fade: !group && node.fade,
@@ -2445,6 +2457,7 @@ function updateTimeBar() {
   let hint = 'Drag a bar to change when something appears. Click an object to make it move.';
   if (state.selection.length > 1) hint = `${state.selection.length} selected. Group them (Ctrl+G) to move them as one.`;
   else if (node && state.pivot) hint = `Moving only the pivot of ${node.name}.`;
+  else if (node && node.preset) hint = `${node.name} is a game effect: the game plays it when the block is clicked. It cannot wait, move or repeat.`;
   else if (node && node.keys.length) hint = `${node.name}: ${placeHint(node)}`;
   else if (node && !reason) hint = `Press Add key, then move ${node.name}: that is where it will be at ${round(state.time, 2)} s.`;
   else if (node) hint = `To make ${node.name} move: click a later time on the numbers, press Add key, move it.`;
@@ -3615,14 +3628,14 @@ function bindTimeline() {
     fold: toggleFold,
     start: (id, seconds, done) => {
       const o = nodeOf(id);
-      if (!o) return;
+      if (!o || o.preset) return; // (one of the game's own effects plays at the click: it cannot wait)
       // (in a group it counts from the moment the group starts, and cannot start before it)
       if (!done) o.start = round(Math.min(MAX_START, Math.max(0, seconds - tree().originOf(o))), 3);
       changed(done);
     },
     end: (id, seconds, done) => {
       const o = nodeOf(id);
-      if (!o || isGroup(o)) return;
+      if (!o || isGroup(o) || o.preset) return;
       if (!done) o.life = Math.min(1000, Math.max(0.05, round((seconds - tree().span(o).start) * LIFE_PER_SECOND, 3)));
       changed(done);
     },

@@ -624,7 +624,8 @@ export function computeParticles(objects, time = null, options = {}) {
 export function sceneDuration(objects) {
   const tree = sceneTree(objects);
   let end = 0;
-  for (const o of tree.leaves()) end = Math.max(end, tree.lastEnd(o));
+  // (one of the game's own effects is played at the click, whatever it or its groups say about time: js/presets.js)
+  for (const o of tree.leaves()) end = Math.max(end, o.preset ? o.life / LIFE_PER_SECOND : tree.lastEnd(o));
   return end;
 }
 

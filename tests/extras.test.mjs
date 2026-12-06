@@ -21,7 +21,7 @@ import { PRESET_IDS, PRESET_GROUPS, FIRST_PRESET, BOX_MIN, BOX_MAX, BOX_DOTS, is
 import { sceneTree, presetBox, sceneDuration, isGroup } from '../js/scene.js';
 import { READY, READY_PLACE, readyObjects } from '../js/ready.js';
 import { EXAMPLES } from '../js/examples-data.js';
-import { bakeForm, morphNodes } from '../js/edits.js';
+import { bakeForm, morphNodes, joinNodes } from '../js/edits.js';
 import { MAX_COUNT } from '../js/shapes.js';
 import {
   TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, canWrite, styleFor, textCount, textMin, textPoints, isTextStyle,
@@ -994,4 +994,41 @@ test('the card of a link: a title, words and a picture that a chat can fetch', (
   const web = html.slice(html.indexOf('<!-- web only: start'), html.indexOf('<!-- web only: end -->'));
   assert.ok(web.includes('property="og:image"'));
   assert.ok(!read('START-HERE.html').includes('og:image'));
+});
+
+test('game effects: nothing treats an effect as a shape, and time has no hold on it', () => {
+  const fx = createObject('point', { id: 'e', preset: 'aura', pos: [0.5, 2, 0.5] });
+  const heart = createObject('heart', { id: 'h', count: 12, pos: [3, 2, 0.5] });
+  const dot = createObject('point', { id: 'p', pos: [5, 2, 0.5] });
+  const all = scene(fx, heart, dot);
+  // Morph and Join are for shapes: an effect stays what it is, whichever way round it is selected
+  for (const ids of [['e', 'h'], ['h', 'e'], ['e', 'p']]) {
+    const before = JSON.stringify(all);
+    assert.match(morphNodes(all, ids).error, /^A game effect cannot be morphed/);
+    assert.match(joinNodes(all, ids).error, /^A game effect cannot be joined/);
+    assert.equal(JSON.stringify(all), before, 'and nothing was changed on the way');
+  }
+  assert.ok(!joinNodes(all, ['h', 'p']).error, 'the others still join');
+  const app = read('js/app.js');
+  assert.ok(app.includes('picked.every((n) => !isGroup(n) && !n.preset) ? picked : null'), 'the page does not offer the morph');
+  assert.ok(app.includes("nodes.every((n) => !isGroup(n) && !n.preset) ? h('button', { onclick: joinSelected,"), 'nor the join');
+
+  // the length of the scene: an effect is played at the click, so neither its own start nor that of a group puts it later
+  const alone = sceneDuration(scene(fx));
+  assert.ok(alone > 0);
+  assert.equal(sceneDuration(scene({ ...fx, start: 7 })), alone);
+  assert.equal(sceneDuration(scene({ ...fx, repeat: 4, every: 3 })), alone);
+  assert.equal(sceneDuration(scene(createGroup({ id: 'g', start: 5, repeat: 3, every: 2 }), { ...fx, parent: 'g' })), alone);
+  assert.ok(sceneDuration(scene({ ...dot, start: 7 })) > alone + 6, 'a particle of the studio does wait');
+  // the timeline: its row is no bar to drag, and says why
+  assert.ok(app.includes("if (!o || o.preset) return; // (one of the game's own effects plays at the click: it cannot wait)"));
+  assert.ok(app.includes('const start = fx ? 0 : tr.span(node).start;'));
+  const timeline = read('js/timeline.js');
+  assert.ok(timeline.includes("r.span.title = data.fx ? 'A game effect plays when the block is clicked. It cannot wait, move or repeat: the game plays it once, at once.'"));
+  assert.ok(timeline.includes('r.end.hidden = !!data.group || !!data.fx;'));
+  assert.ok(read('css/style.css').includes('.tl-row.fx .tl-span {'));
+  assert.ok(app.includes('`${node.name} is a game effect: the game plays it when the block is clicked. It cannot wait, move or repeat.`'));
+  // it is counted as an effect and never as a particle (the Array category says what its copies cost)
+  assert.ok(app.includes('if (tr.isHidden(leaf) || leaf.preset) continue;'));
+  assert.ok(app.includes("effects ? plural(effects, 'game effect') : ''"));
 });

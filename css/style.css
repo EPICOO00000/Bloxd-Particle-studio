@@ -578,6 +578,9 @@ dialog::backdrop { background: #000a; }
   background: #4a5878; border: 1px solid #6b7da6;
 }
 .tl-row.selected .tl-span { background: var(--accent-2); border-color: #9cc4ff; }
+/* one of the game's own effects: played at the click, so its bar is no bar to drag */
+.tl-row.fx .tl-span { cursor: default; border-style: dashed; background: repeating-linear-gradient(135deg, #2b3550 0 6px, #333f5e 6px 12px); }
+.tl-row.fx.selected .tl-span { border-color: #9cc4ff; background: repeating-linear-gradient(135deg, #2f4f86 0 6px, #38609f 6px 12px); }
 .tl-span.fade-in { -webkit-mask-image: linear-gradient(to right, #0003, #000 20%); mask-image: linear-gradient(to right, #0003, #000 20%); }
 .tl-span.fade-out { -webkit-mask-image: linear-gradient(to right, #000 80%, #0003); mask-image: linear-gradient(to right, #000 80%, #0003); }
 .tl-span.fade-in.fade-out { -webkit-mask-image: linear-gradient(to right, #0003, #000 20%, #000 80%, #0003); mask-image: linear-gradient(to right, #0003, #000 20%, #000 80%, #0003); }

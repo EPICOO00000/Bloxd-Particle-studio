@@ -105,6 +105,7 @@ export function createTimeline(root, on) {
     });
     r.span.addEventListener('pointerdown', (e) => {
       if (!pick(e)) return;
+      if (r.data.fx) { seek(e); drag(e, r.span, { move: seek, up: () => {} }); return; } // (it plays at the click: there is no other time to drag it to)
       const from = r.data.start;
       drag(e, r.span, {
         move: (ev, dt) => on.start(id, Math.max(0, snap(from + dt)), false),
@@ -187,7 +188,7 @@ export function createTimeline(root, on) {
         const echoes = data.echoes.slice(0, MAX_ECHOES);
         while (r.echoes.length > echoes.length) r.echoes.pop().remove();
         while (r.echoes.length < echoes.length) r.echoes.push(el('tl-echo', r.row));
-        r.row.className = `tl-row${data.selected ? ' selected' : ''}${data.hidden ? ' hidden' : ''}${data.group ? ' group' : ''}`;
+        r.row.className = `tl-row${data.selected ? ' selected' : ''}${data.hidden ? ' hidden' : ''}${data.group ? ' group' : ''}${data.fx ? ' fx' : ''}`;
         r.row.dataset.id = data.id;
         r.name.style.paddingLeft = `${6 + data.depth * 12}px`;
         r.name.title = data.name;
@@ -197,8 +198,9 @@ export function createTimeline(root, on) {
         r.span.className = `tl-span${data.fadeIn ? ' fade-in' : ''}${data.fade ? ' fade-out' : ''}`;
         r.span.style.left = `${x(data.start)}px`;
         r.span.style.width = `${Math.max(4, (data.end - data.start) * pps)}px`;
-        r.span.title = data.group ? 'Drag: when the group starts. Everything in it comes along.' : 'Drag: when it appears';
-        r.end.hidden = !!data.group;
+        r.span.title = data.fx ? 'A game effect plays when the block is clicked. It cannot wait, move or repeat: the game plays it once, at once.'
+          : data.group ? 'Drag: when the group starts. Everything in it comes along.' : 'Drag: when it appears';
+        r.end.hidden = !!data.group || !!data.fx;
         r.end.style.left = `${x(data.end)}px`;
         echoes.forEach((at, i) => {
           r.echoes[i].style.left = `${x(at)}px`;
