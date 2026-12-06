@@ -12,6 +12,11 @@ import { generateCode, LIMITS } from '../js/codegen.js';
 import { formPoints, formName, sanitizeForm, isCustom, TEXT, CLOUD } from '../js/forms.js';
 import { makeLink, readLink, payloadOf, sceneText, shareData, loadOf } from '../js/share.js';
 import { SHADES, BANDS, RAINBOW_BANDS, isShade, shadeOf, alongOf, bandsOf, shaded, originOf, hueColor, partnerColor } from '../js/shades.js';
+import {
+  PICTURE_SIZES, PICTURE_COLOURS, SMALLEST_DOT, MANY_DOTS, blockSize, shrinkPicture, backgroundOf, hasBackground, shownDots, reducePicture,
+  colourName, pictureSize, pictureObjects, pictureName,
+} from '../js/picture.js';
+import { MAX_POINTS } from '../js/deform.js';
 import { bakeForm, morphNodes } from '../js/edits.js';
 import { MAX_COUNT } from '../js/shapes.js';
 import {
@@ -461,4 +466,235 @@ test('colours across a shape: the page has the setting under Look', () => {
   assert.ok(app.includes('o.color2 = partnerColor(o.color)'), 'two colours across a shape bring a second colour');
   assert.ok(app.includes('if (!on && o.shade && !shadeById(o.shade).rainbow) delete o.shade;'), 'and go with it');
   assert.ok(/Colours across a shape/.test(read('index.html').slice(read('index.html').indexOf('id="about-news"'))));
+});
+
+// ---------------------------------------------------------------- a picture becomes particles
+
+/** A picture from rows of letters: every letter a colour of the table, anything else see-through; `grow`: every dot that many dots wide and high. */
+const paint = (rows, table, grow = 1) => {
+  const [w, h] = [rows[0].length * grow, rows.length * grow];
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = table[rows[Math.floor(y / grow)][Math.floor(x / grow)]];
+      if (c) data.set([...c, 255], (y * w + x) * 4);
+    }
+  }
+  return { width: w, height: h, data };
+};
+const INK = { R: [255, 0, 0], W: [255, 255, 255], K: [0, 0, 0], B: [0, 0, 255], G: [0, 200, 0] };
+const FACE = ['WWWWWWWW', 'WWRRRRWW', 'WRWRRWRW', 'WRRRRRRW', 'WRKRRKRW', 'WRRKKRRW', 'WWRRRRWW', 'WWWWWWWW'];
+/** The dots of a reduced picture as rows of the numbers of their colours ('.' where there is none). */
+const rowsOf = (r) => Array.from({ length: r.height }, (_, y) => Array.from(r.cells.slice(y * r.width, (y + 1) * r.width), (n) => (n < 0 ? '.' : n)).join(''));
+
+test('a picture: made smaller, and pixel art that was saved large is found', () => {
+  const small = paint(FACE, INK);
+  const big = paint(FACE, INK, 16);
+  assert.equal(blockSize(big), 16, 'squares of 16 dots');
+  assert.equal(blockSize(small), 1);
+  assert.equal(blockSize(paint(['RR', 'RR'], INK, 3)), 6, 'one colour all over: as big as the picture');
+  assert.equal(blockSize(paint(['RRB', 'RRB'], INK)), 1);
+  assert.equal(blockSize(paint(['RB', 'BR'], INK, 6)), 6);
+  // one dot out of place and it is no pixel art any more
+  const spoilt = paint(FACE, INK, 16);
+  spoilt.data.set([1, 2, 3, 255], (5 * spoilt.width + 7) * 4);
+  assert.equal(blockSize(spoilt), 1);
+  // made smaller by a whole number it is the small picture again, dot for dot
+  const back = shrinkPicture(big, 8);
+  assert.deepEqual([back.width, back.height], [8, 8]);
+  assert.deepEqual(Array.from(back.data), Array.from(small.data));
+  // a picture that is small enough stays as it is (a copy of it)
+  const same = shrinkPicture(small, 8);
+  assert.deepEqual(Array.from(same.data), Array.from(small.data));
+  assert.notEqual(same.data, small.data);
+  assert.deepEqual(Array.from(shrinkPicture(small, 48).data), Array.from(small.data));
+  // the longer side decides, and the shape is kept
+  const wide = { width: 200, height: 120, data: new Uint8ClampedArray(200 * 120 * 4).fill(255) };
+  assert.deepEqual([shrinkPicture(wide, 24).width, shrinkPicture(wide, 24).height], [24, 14]);
+  assert.deepEqual([shrinkPicture({ width: 3, height: 400, data: new Uint8ClampedArray(4800) }, 16).width, shrinkPicture({ width: 3, height: 400, data: new Uint8ClampedArray(4800) }, 16).height], [1, 16]);
+  // a new dot is the average of what it covers: half red and half blue is purple
+  const stripes = shrinkPicture(paint(['RB', 'RB'], INK), 1);
+  assert.deepEqual(Array.from(stripes.data), [128, 0, 128, 255]);
+  // see-through dots count for less: red next to nothing stays red, and is half solid
+  const edge = shrinkPicture(paint(['R.', 'R.'], INK), 1);
+  assert.deepEqual(Array.from(edge.data), [255, 0, 0, 128]);
+  // by a number that is not whole: every new dot between its neighbours, nothing lost
+  const three = shrinkPicture(paint(['RRRRBBBB'], INK), 3);
+  assert.deepEqual([three.width, three.height], [3, 1]);
+  assert.deepEqual(Array.from(three.data), [255, 0, 0, 255, 128, 0, 128, 255, 0, 0, 255, 255]);
+});
+
+test('a picture: what is behind it is left out, what is inside it stays', () => {
+  const face = paint(FACE, INK);
+  assert.deepEqual(backgroundOf(face), [255, 255, 255]);
+  assert.ok(hasBackground(face));
+  // no background: see-through corners, or corners that do not agree
+  assert.equal(backgroundOf(paint(['.R.', 'RRR', '.R.'], INK)), null);
+  assert.equal(backgroundOf(paint(['RW', 'BK'], INK)), null);
+  assert.deepEqual(backgroundOf(paint(['RWW', 'WWW', 'WWW'], INK)), [255, 255, 255], 'three corners of four are enough');
+  // a colour in the corners that the edge does not have: a picture that fills its frame keeps it
+  const framed = paint(['WRRRRW', 'RRRRRR', 'RRRRRR', 'WRRRRW'], INK);
+  assert.deepEqual(backgroundOf(framed), [255, 255, 255]);
+  assert.ok(!hasBackground(framed));
+  // shown: everything solid; with the background left out, only what the edge cannot reach
+  assert.equal(shownDots(face).reduce((a, b) => a + b), 64);
+  const cut = reducePicture(face, { background: true });
+  assert.deepEqual(rowsOf(cut), ['........', '..0000..', '.020020.', '.000000.', '.010010.', '.001100.', '..0000..', '........']);
+  assert.deepEqual(cut.palette, ['#ff0000', '#000000', '#ffffff'], 'the colour with the most dots first; the white of the eyes is still there');
+  assert.equal(cut.count, 32);
+  const whole = reducePicture(face, { background: false });
+  assert.equal(whole.count, 64);
+  assert.deepEqual(whole.palette, ['#ffffff', '#ff0000', '#000000']);
+  // a background that is not quite even (a saved photo of a logo) goes all the same
+  const noisy = paint(FACE, INK);
+  for (let i = 0; i < 64; i++) if (noisy.data[i * 4 + 1] === 255) noisy.data.set([255 - (i % 7), 250 + (i % 5), 248 + (i % 6)], i * 4);
+  assert.deepEqual(rowsOf(reducePicture(noisy, { background: true, colours: 3 })).map((row) => row.replace(/\d/g, '#')), rowsOf(cut).map((row) => row.replace(/\d/g, '#')));
+  // see-through dots are never shown, and let the background in from where they are
+  const holed = paint(['WWWWW', 'WRRRW', 'WR.RW', 'WRWRW', 'WRRRW', 'WWWWW'], INK);
+  assert.deepEqual(rowsOf(reducePicture(holed, { background: true })), ['.....', '.000.', '.0.0.', '.0.0.', '.000.', '.....']);
+  assert.deepEqual(rowsOf(reducePicture(holed)), ['00000', '01110', '01.10', '01010', '01110', '00000']);
+  // a dot counts as see-through below half
+  const faint = paint(['RR'], INK);
+  faint.data[3] = 127;
+  faint.data[7] = 128;
+  assert.deepEqual(rowsOf(reducePicture(faint)), ['.0']);
+  // nothing left: an empty picture, no colours
+  const none = reducePicture(paint(['WW', 'WW'], INK), { background: true });
+  assert.deepEqual([none.count, none.palette.length], [0, 0]);
+});
+
+test('a picture: its colours are brought down to a few', () => {
+  // no more colours than asked for: they stay exactly what they are
+  const flag = paint(['RRWWBB', 'RRWWBB', 'GGGGGK'], INK);
+  const all = reducePicture(flag, { colours: 8 });
+  assert.deepEqual(all.palette, ['#00c800', '#0000ff', '#ff0000', '#ffffff', '#000000']);
+  assert.deepEqual(rowsOf(all), ['223311', '223311', '000004']);
+  // fewer: every dot gets the nearest colour that is kept, and never more colours than asked for
+  for (const colours of [1, 2, 3, 4]) {
+    const r = reducePicture(flag, { colours });
+    assert.ok(r.palette.length >= 1 && r.palette.length <= colours, `${colours}: ${r.palette}`);
+    assert.equal(r.count, 18);
+    assert.ok(r.cells.every((n) => n >= 0 && n < r.palette.length));
+    assert.deepEqual([...new Set(r.cells)].sort(), r.palette.map((_, n) => n), 'every colour has a dot');
+  }
+  assert.deepEqual(reducePicture(flag, { colours: 1 }).palette.length, 1);
+  // a soft picture: 256 colours come down to the number asked for, light stays light and dark stays dark
+  const soft = { width: 64, height: 4, data: new Uint8ClampedArray(64 * 4 * 4) };
+  for (let i = 0; i < 256; i++) soft.data.set([i, i, i, 255], i * 4);
+  for (const colours of PICTURE_COLOURS) {
+    const r = reducePicture(soft, { colours });
+    assert.equal(r.palette.length, colours, `${colours} greys`);
+    const light = r.palette.map((hex) => parseInt(hex.slice(1, 3), 16));
+    for (let i = 0; i < 256; i++) {
+      const mine = light[r.cells[i]];
+      assert.ok(light.every((v) => Math.abs(v - i) >= Math.abs(mine - i) - 1), `grey ${i} has the nearest of ${light}`);
+    }
+    assert.ok(Math.max(...light) - Math.min(...light) > 255 - 2 * (256 / colours), 'from dark to light');
+  }
+  // the same picture always gives the same colours in the same order
+  assert.deepEqual(reducePicture(soft, { colours: 6 }), reducePicture(soft, { colours: 6 }));
+  // nonsense for the number of colours: the usual eight; at least one
+  assert.equal(reducePicture(soft, { colours: 'many' }).palette.length, 8);
+  assert.equal(reducePicture(soft, {}).palette.length, 8);
+  assert.equal(reducePicture(soft, { colours: -3 }).palette.length, 1);
+  // what the colours are called
+  assert.deepEqual(['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ffffff', '#000000', '#7f7f7f', '#ffc0cb', '#8b4513', '#ffa500', '#800080'].map(colourName),
+    ['Red', 'Green', 'Blue', 'Yellow', 'White', 'Black', 'Grey', 'Light pink', 'Brown', 'Orange', 'Purple']);
+  assert.deepEqual(PICTURE_SIZES, [8, 12, 16, 24, 32, 48]);
+  assert.deepEqual(PICTURE_COLOURS, [2, 3, 4, 6, 8, 12, 16]);
+});
+
+test('a picture: it is a group with an object of loose points for every colour, in files, links and code', async () => {
+  const reduced = reducePicture(paint(FACE, INK), { background: true });
+  const made = pictureObjects(reduced, { name: 'Face' });
+  const [group, ...parts] = made.objects;
+  assert.deepEqual([group.shape, group.name, group.open, group.parent], ['group', 'Face', false, null]);
+  assert.deepEqual(group.pos, [0.5, 2.5, 0.5]);
+  assert.deepEqual(group.scale, [1, 1, 1]);
+  assert.equal(made.group, group.id);
+  assert.equal(made.particles, 32);
+  assert.deepEqual(parts.map((o) => [o.name, o.shape, o.count, o.color, o.color2, o.texture, o.size, o.parent === group.id, o.pos]), [
+    ['Red', CLOUD, 26, '#ff0000', null, 'square_particle', 0.25, true, [0, 0, 0]],
+    ['Black', CLOUD, 4, '#000000', null, 'square_particle', 0.25, true, [0, 0, 0]],
+    ['White', CLOUD, 2, '#ffffff', null, 'square_particle', 0.25, true, [0, 0, 0]],
+  ]);
+  // every dot is a particle in the middle of its square: upright, facing the front, the top row at the top
+  const black = parts[1].points;
+  assert.deepEqual(black, [[-0.375, -0.125, 0], [0.375, -0.125, 0], [-0.125, -0.375, 0], [0.125, -0.375, 0]]);
+  const everything = parts.flatMap((o) => o.points);
+  assert.equal(new Set(everything.map(String)).size, 32, 'no two on one spot');
+  assert.ok(everything.every((p) => p[2] === 0 && Math.abs(p[0]) <= 1 && Math.abs(p[1]) <= 1));
+  // loading it changes nothing; a link brings it back; the code plays every dot in its colour
+  const objects = scene(...made.objects);
+  assert.deepEqual(scene(...JSON.parse(JSON.stringify(objects))), objects);
+  const data = { objects, export: {}, code: null };
+  const back = await readLink(payloadOf((await makeLink(data)).url));
+  assert.equal(sceneText(back), sceneText(shareData(data)));
+  const { calls } = runExport(objects);
+  assert.equal(calls.length, 32);
+  const seen = new Map();
+  for (const call of calls) {
+    const colour = hexOf(call.colorGradients[0].minColor);
+    seen.set(colour, (seen.get(colour) || 0) + 1);
+    assert.equal(call.texture, 'square_particle');
+    assert.deepEqual([call.minSize, call.maxSize], [0.25, 0.25]);
+  }
+  assert.deepEqual([...seen].sort(), [['#000000', 4], ['#ff0000', 26], ['#ffffff', 2]]);
+  // where the code puts them: around the group at [0.5, 2.5, 0.5]; the face is six dots of a quarter block wide and high
+  // (the code writes places to a hundredth of a block)
+  const at = calls.map((c) => c.pos1.map((v, k) => Number((v - ORIGIN[k]).toFixed(3))));
+  assert.deepEqual([Math.min(...at.map((p) => p[0])), Math.max(...at.map((p) => p[0]))], [-0.12, 1.13]);
+  assert.deepEqual([Math.min(...at.map((p) => p[1])), Math.max(...at.map((p) => p[1]))], [1.88, 3.13]);
+  assert.ok(at.every((p) => p[2] === 0.5));
+  // the 3D view shows the same dots
+  assert.equal(computeParticles(objects, null).length, 32);
+
+  // how big it stands: a dot is never smaller than a tenth of a block, so a fine picture is a big one
+  assert.equal(SMALLEST_DOT, 0.1);
+  assert.deepEqual(pictureSize({ width: 8, height: 8 }), { dot: 0.25, wide: 2, high: 2, scale: 1 });
+  assert.deepEqual(pictureSize({ width: 16, height: 8 }), { dot: 0.125, wide: 2, high: 1, scale: 1 });
+  assert.deepEqual(pictureSize({ width: 20, height: 20 }), { dot: 0.1, wide: 2, high: 2, scale: 1 });
+  assert.deepEqual(pictureSize({ width: 24, height: 14 }), { dot: 0.1, wide: 2.4, high: 1.4, scale: 1.2 });
+  assert.deepEqual(pictureSize({ width: 48, height: 48 }), { dot: 0.1, wide: 4.8, high: 4.8, scale: 2.4 });
+  // a big one: the group is blown up, the particles are a hair bigger than the dots are apart, and all of it is above the ground
+  const tall = { width: 30, height: 48, data: new Uint8ClampedArray(30 * 48 * 4) };
+  for (let i = 0; i < 30 * 48; i++) tall.data.set(i % 30 < 15 ? [255, 0, 0, 255] : [0, 0, 255, 255], i * 4);
+  const flagObjects = pictureObjects(reducePicture(tall), {});
+  const [flagGroup, ...stripes] = flagObjects.objects;
+  assert.deepEqual(flagGroup.scale, [2.4, 2.4, 2.4]);
+  assert.equal(flagGroup.name, 'Picture');
+  assert.ok(flagGroup.pos[1] - 2.4 >= 0.5, `its lowest dot is ${flagGroup.pos[1] - 2.4} above the ground`);
+  assert.ok(stripes.every((o) => o.size === 0.1));
+  // a colour with more dots than an object can have is several objects, each with a name of its own
+  assert.equal(flagObjects.particles, 1440);
+  assert.deepEqual(stripes.map((o) => [o.name, o.count, o.color]), [
+    ['Blue', MAX_POINTS, '#0000ff'], ['Blue 2', 720 - MAX_POINTS, '#0000ff'], ['Red', MAX_POINTS, '#ff0000'], ['Red 2', 720 - MAX_POINTS, '#ff0000']]);
+  assert.equal(runExport(scene(...flagObjects.objects)).calls.length, 1440);
+  // two colours with the same name are told apart
+  const greys = pictureObjects(reducePicture(paint(['AB'], { A: [120, 120, 120], B: [135, 135, 135] })), {});
+  assert.deepEqual(greys.objects.slice(1).map((o) => o.name), ['Grey', 'Grey 2']);
+  // where it goes can be said
+  assert.deepEqual(pictureObjects(reduced, { pos: [4, 5, 6] }).objects[0].pos, [4, 5, 6]);
+
+  // the name of the group comes from the name of the file
+  assert.deepEqual(['my_face-01.png', 'C:\\pics\\Logo.final.PNG', '/home/me/a b.jpeg', '', '....png', '😀.png', 'été 2024.webp', `${'a'.repeat(80)}.gif`, '<i>x"y`.png'].map(pictureName),
+    ['my face 01', 'Logo.final', 'a b', 'Picture', 'Picture', 'Picture', 'été 2024', 'a'.repeat(30), 'ixy']);
+  assert.equal(MANY_DOTS, 600);
+});
+
+test('a picture: the page has the button and the window', () => {
+  const html = read('index.html');
+  const app = read('js/app.js');
+  assert.ok(/<button id="add-picture"[^>]*>\+ A picture<\/button>/.test(html), 'the button is in Add');
+  assert.ok(html.indexOf('id="add-text"') < html.indexOf('id="add-picture"') && html.indexOf('id="add-picture"') < html.indexOf('id="shape-search"'), 'under the text, above the shapes');
+  for (const id of ['picture-dialog', 'picture-preview', 'picture-size', 'picture-colours', 'picture-background', 'picture-says', 'picture-add', 'picture-other', 'picture-file']) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+  assert.ok(/<input type="file" id="picture-file" accept="image\/png,image\/jpeg,image\/gif,image\/webp,image\/bmp" hidden>/.test(html));
+  assert.ok(html.includes('The picture stays on your computer: nothing is sent anywhere.'));
+  assert.ok(app.includes('bindPicture();'));
+  // the file is read in the page and nowhere else
+  const bind = app.slice(app.indexOf('async function pictureDots'), app.indexOf('function bindUi()'));
+  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(bind), 'nothing is sent');
+  assert.ok(/A picture becomes particles/.test(html.slice(html.indexOf('id="about-news"'))));
 });

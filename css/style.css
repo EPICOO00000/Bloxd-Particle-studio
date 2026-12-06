@@ -72,32 +72,39 @@ input[type="color"] {
 .brand img { width: 24px; height: 24px; image-rendering: pixelated; }
 /*
  * A laptop-sized window: step by step the name makes room, the buttons move
- * closer and two of them say it with one word, so the bar stays one row down
- * to a window of about 1320, and of 1250 with a small scene. (The count on
- * the right grows with the scene: every step comes early enough for a count
- * like "12,345 particles · 12 blocks".)
+ * closer, two of them say it with one word and the letters get a little
+ * smaller, so the bar stays one row down to a window of about 1230, and of
+ * 1150 with a small scene. (The count on the right grows with the scene:
+ * every step comes early enough for a count like "12,345 particles · 12
+ * blocks".)
  */
 .topbar .short { display: none; }
-@media (max-width: 1800px) { .brand span { display: none; } }
-@media (max-width: 1640px) {
+.tools, .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.actions { margin-left: auto; }
+@media (max-width: 1880px) { .brand span { display: none; } }
+@media (max-width: 1720px) {
   .topbar { gap: 6px; padding: 8px; }
   .topbar button { padding: 6px; }
   .tools, .actions { gap: 3px; }
 }
-@media (max-width: 1520px) {
+@media (max-width: 1560px) {
   .brand { display: none; }
   .topbar button { padding: 6px 5px; }
   .topbar .sep { margin: 0; }
   #export .long { display: none; }
 }
 @media (max-width: 1420px) {
+  .topbar { gap: 4px; padding: 8px 6px; }
   .topbar button { padding: 6px 4px; }
   .topbar .pill { padding: 4px 7px; }
+  .topbar .about { min-width: 24px; }
+  .tools, .actions { gap: 2px; }
   #scenes .long { display: none; }
   #scenes .short { display: inline; }
 }
-.tools, .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.actions { margin-left: auto; }
+@media (max-width: 1340px) {
+  .topbar button, .topbar .check, .topbar .pill { font-size: 13px; }
+}
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-left: -1px; }
@@ -384,7 +391,9 @@ input[type="color"] {
 .with-unit { display: flex; align-items: center; gap: 6px; }
 .with-unit .pair { flex: 1; min-width: 0; }
 .with-unit .note { margin: 0; white-space: nowrap; }
-#add-draw { margin-top: 6px; }
+/* what is not in the library: a particle, a line, a text and a picture of the visitor's own. Two to a row when the words fit. */
+.add-own { display: flex; flex-wrap: wrap; gap: 6px; }
+.add-own button { flex: 1 1 auto; padding: 6px 5px; white-space: nowrap; font-size: 13px; }
 .pick-note { margin: 0 0 8px; padding: 7px 9px; border: 1px solid #ffd24a; border-radius: 8px; background: #ffd24a1f; font-size: 13px; }
 .pick-note button { padding: 2px 8px; font-size: 12px; margin-left: 4px; }
 .buttons.tight button { flex: 0 1 46px; }
@@ -462,6 +471,11 @@ dialog::backdrop { background: #000a; }
 .about-body .steps li { margin: 5px 0; }
 .about-body .dialog-text { margin: 0 0 8px; }
 .about-body a { color: #8ab9ff; }
+/* "+ A picture": the picture as it will be built, and what can be chosen */
+.picture-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+#picture-preview { width: 240px; height: 240px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: #0f1320; image-rendering: pixelated; }
+.picture-settings { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 10px; }
+.picture-settings > label:not(.check) { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
 .dialog-text { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
 .dialog-text.warn { color: var(--warn); }
 .share-row { display: flex; gap: 8px; }

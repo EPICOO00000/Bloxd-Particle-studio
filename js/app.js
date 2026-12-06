@@ -19,6 +19,9 @@ import {
 import { formName, formPoints, basePoints, PATH, CLOUD, TEXT, PATH_MODES, MAX_NODES } from './forms.js';
 import { TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, styleFor, textCount, textMin } from './writing.js';
 import { SHADES, isShade, shadeById, shadeOf, partnerColor } from './shades.js';
+import {
+  PICTURE_SIZES, PICTURE_COLOURS, MANY_DOTS, blockSize, shrinkPicture, reducePicture, hasBackground, pictureObjects, pictureSize, pictureName,
+} from './picture.js';
 import { DEFORMERS, DEFORMER_BY_ID, newDeformer, handlesOf, dragHandle, MAX_DEFORMERS, MAX_POINTS } from './deform.js';
 import { generateCode, LIMITS, PRECISIONS } from './codegen.js';
 import {
@@ -3637,10 +3640,136 @@ function bindAbout() {
   };
 }
 
+/** The longest side a picture is read at: a bigger one is made smaller first (it ends up as a few dozen dots anyway). */
+const PICTURE_READ = 1024;
+
+/** The dots of a picture file: { width, height, data }, four numbers a dot. Fails when the browser cannot read the file as a picture. */
+async function pictureDots(file) {
+  let image;
+  let [width, height] = [0, 0];
+  try {
+    image = await createImageBitmap(file);
+    [width, height] = [image.width, image.height];
+  } catch {
+    // (a browser without it, or a kind of picture it does not take that way)
+    image = await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('not a picture')); };
+      img.src = url;
+    });
+    [width, height] = [image.naturalWidth, image.naturalHeight];
+  }
+  if (!(width > 0 && height > 0)) throw new Error('an empty picture');
+  const shrink = Math.min(1, PICTURE_READ / Math.max(width, height));
+  const canvas = h('canvas', { width: Math.max(1, Math.round(width * shrink)), height: Math.max(1, Math.round(height * shrink)) });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = shrink < 1;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (image.close) image.close();
+  return { width: canvas.width, height: canvas.height, data: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
+/**
+ * "+ A picture" in Add: a picture file becomes a group with an object of loose
+ * points for every colour (js/picture.js). A window shows it as it will be
+ * built; how many dots across and how many colours can be chosen there.
+ */
+function bindPicture() {
+  const dialog = $('#picture-dialog');
+  const file = $('#picture-file');
+  const [size, colours, background, says, preview, add] = ['#picture-size', '#picture-colours', '#picture-background', '#picture-says', '#picture-preview', '#picture-add'].map($);
+  let source = null; // { name, picture } : the file's name and its dots, at the size it was made (pixel art that was blown up: small again)
+  let reduced = null; // what "Add to the scene" builds: see reducePicture
+
+  const show = () => {
+    const small = shrinkPicture(source.picture, Number(size.value));
+    reduced = reducePicture(small, { colours: Number(colours.value), background: background.checked });
+    // the picture: every dot a square, in the middle of the window's own picture
+    const ctx = preview.getContext('2d');
+    ctx.clearRect(0, 0, preview.width, preview.height);
+    const cell = Math.max(1, Math.floor(Math.min(preview.width / reduced.width, preview.height / reduced.height)));
+    const [left, top] = [Math.floor((preview.width - cell * reduced.width) / 2), Math.floor((preview.height - cell * reduced.height) / 2)];
+    reduced.cells.forEach((n, i) => {
+      if (n < 0) return;
+      ctx.fillStyle = reduced.palette[n];
+      ctx.fillRect(left + (i % reduced.width) * cell, top + Math.floor(i / reduced.width) * cell, cell, cell);
+    });
+    const { wide, high } = pictureSize(reduced);
+    const blocks = (v) => String(round(v, 1));
+    says.textContent = !reduced.count ? 'Nothing is left of it. Untick "leave out the background".'
+      : `${reduced.count} particle${reduced.count === 1 ? '' : 's'} in ${reduced.palette.length} colour${reduced.palette.length === 1 ? '' : 's'}. `
+        + `In the game it is ${blocks(wide)} blocks wide and ${blocks(high)} high.`
+        + (reduced.count > MANY_DOTS ? ' That is a lot of particles at once and can lag slower devices: fewer dots across make it lighter.' : '');
+    says.classList.toggle('warn', !reduced.count || reduced.count > MANY_DOTS);
+    add.disabled = !reduced.count;
+  };
+
+  const take = async (chosen) => {
+    let picture;
+    try {
+      picture = await pictureDots(chosen);
+    } catch {
+      toast('That file is not a picture the browser can read. Try a PNG or a JPG.', 'warn');
+      return;
+    }
+    // pixel art that was saved large is made of squares: back to one dot for each
+    const block = blockSize(picture);
+    if (block > 1) picture = shrinkPicture(picture, Math.max(picture.width, picture.height) / block);
+    source = { name: pictureName(chosen.name), picture };
+    const longer = Math.max(picture.width, picture.height);
+    // as many dots as it has, when those are few; else a choice of sizes
+    const sizes = PICTURE_SIZES.filter((n) => n < longer);
+    if (longer <= 64) sizes.push(longer);
+    size.replaceChildren(...sizes.map((n) => h('option', { value: n }, n === longer ? `${n} (as it is)` : String(n))));
+    size.value = String(longer <= 48 ? longer : 24);
+    colours.replaceChildren(...PICTURE_COLOURS.map((n) => h('option', { value: n }, `up to ${n}`)));
+    colours.value = '8';
+    background.checked = hasBackground(shrinkPicture(picture, Number(size.value)));
+    $('#picture-title').textContent = `A picture becomes particles: ${source.name}`;
+    if (!dialog.open) dialog.showModal();
+    show();
+  };
+
+  const choose = () => {
+    file.value = ''; // (the same file again is a choice too)
+    file.click();
+  };
+  $('#add-picture').onclick = () => { choose(); $('#add-picture').blur(); };
+  $('#picture-other').onclick = choose;
+  file.onchange = () => { if (file.files && file.files[0]) take(file.files[0]); };
+  for (const control of [size, colours, background]) control.onchange = () => { if (source) show(); };
+  add.onclick = () => {
+    if (!source || !reduced || !reduced.count) return;
+    stopPlaying();
+    endPick();
+    const made = pictureObjects(reduced, { name: source.name });
+    const [group] = made.objects;
+    const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - group.pos[i]) < 1e-6));
+    while (taken()) group.pos[0] += 2.5; // never hide a new thing inside an old one
+    for (const obj of made.objects) {
+      obj.name = uniqueName(state.objects, obj.name);
+      state.objects.push(obj);
+    }
+    state.time = 0;
+    state.selection = [group.id];
+    dialog.close();
+    commit();
+    renderInspector();
+    refresh();
+    if (viewport) viewport.focus(allPoints());
+    const parts = made.objects.length - 1;
+    toast(`"${group.name}" is a group of ${parts} object${parts === 1 ? '' : 's'}, one for each colour. Move, turn and resize the group; open it in Scene to change a colour.`);
+  };
+}
+
 function bindUi() {
   bindPanels();
   bindShapePicker();
   bindAbout();
+  bindPicture();
   const closeExamples = bindExamples();
   $('#add-point').onclick = () => addObject('point');
   $('#undo').onclick = undo;

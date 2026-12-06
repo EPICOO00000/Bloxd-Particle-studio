@@ -6,7 +6,7 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=423c8175">
+<link rel="stylesheet" href="css/style.css?v=af16c0e2">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
   Every script is asked for with its version in its address. A browser keeps the files of a page
@@ -15,7 +15,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=ee90d0d3",
+  "./js/app.js": "./js/app.js?v=816c45fd",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=0db067ef",
@@ -29,6 +29,7 @@
   "./js/motion.js": "./js/motion.js?v=ac0014b8",
   "./js/moves.js": "./js/moves.js?v=65b3b429",
   "./js/nodes.js": "./js/nodes.js?v=b894d335",
+  "./js/picture.js": "./js/picture.js?v=eb4b5564",
   "./js/scene.js": "./js/scene.js?v=9c8a13b5",
   "./js/shades.js": "./js/shades.js?v=4f432ec7",
   "./js/shape-build.js": "./js/shape-build.js?v=85556960",
@@ -103,7 +104,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = '2f020a7ad5e3';
+  var mine = 'e8d367191279';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -167,9 +168,12 @@
       </button>
       <div class="cat-body">
         <p id="pick-note" class="pick-note" hidden><span id="pick-text"></span> <button id="pick-cancel" type="button">Cancel</button></p>
-        <button id="add-point" class="wide">+ Single particle</button>
-        <button id="add-draw" class="wide" title="A line of your own: drag its corners in the 3D view (Shape Studio)">+ Draw your own shape</button>
-        <button id="add-text" class="wide" title="Any word, name or sentence, written with particles">+ Write your own text</button>
+        <div class="add-own">
+          <button id="add-point" title="One particle, placed exactly">+ Single particle</button>
+          <button id="add-draw" title="A line of your own: drag its corners in the 3D view (Shape Studio)">+ Draw your own shape</button>
+          <button id="add-text" title="Any word, name or sentence, written with particles">+ Write your own text</button>
+          <button id="add-picture" title="Pixel art, a logo, an emoji: a small picture built from particles in its own colours">+ A picture</button>
+        </div>
         <h3>Shapes <small>made of many particles</small></h3>
         <input id="shape-search" type="search" placeholder="Search shapes" aria-label="Search shapes" autocomplete="off" spellcheck="false">
         <div id="shape-groups" class="shape-groups" role="group" aria-label="Groups of shapes"></div>
@@ -426,7 +430,31 @@
   </div>
 </dialog>
 
+<dialog id="picture-dialog" class="small-dialog" aria-labelledby="picture-title">
+  <form method="dialog" class="dialog-head">
+    <h2 id="picture-title">A picture becomes particles</h2>
+    <button class="close" aria-label="Close">Close</button>
+  </form>
+  <div class="dialog-body">
+    <div class="picture-row">
+      <canvas id="picture-preview" width="240" height="240" role="img" aria-label="The picture as it will be built"></canvas>
+      <div class="picture-settings">
+        <label>Dots across <select id="picture-size" aria-label="How many dots across"></select></label>
+        <label>Colours <select id="picture-colours" aria-label="How many colours"></select></label>
+        <label class="check"><input type="checkbox" id="picture-background"> leave out the background</label>
+        <p id="picture-says" class="dialog-text" aria-live="polite"></p>
+      </div>
+    </div>
+    <p class="dialog-text muted">Every dot is one particle, and every colour is one object in a group. Small pictures with few colours work best: pixel art, a logo, an emoji. The picture stays on your computer: nothing is sent anywhere.</p>
+    <div class="export-actions">
+      <button id="picture-add" class="primary" type="button">Add to the scene</button>
+      <button id="picture-other" type="button">Another picture</button>
+    </div>
+  </div>
+</dialog>
+
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="picture-file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" hidden>
 <script type="module">import './js/app.js';</script>
 </body>
 </html>
