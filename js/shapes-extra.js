@@ -6,9 +6,20 @@ import {
   TAU, RAD, GOLDEN, P, apportion, curve, ring, scatter, netPoints, pathPoints, lathe, ringStack,
   parsePath, joinDrawings, drawnShape, arcPoly, spin, around, scallop, stamp, mix, ballPoints, blobPoints, fillPoints,
 } from './shape-kit.js';
-import { across } from './shapes-flat.js';
-import { loop } from './shapes-curves.js';
-import { floaters } from './shapes-effects.js';
+import { unpack as flatFile } from './shapes-flat.js';
+import { unpack as curvesFile } from './shapes-curves.js';
+import { unpack as effectsFile } from './shapes-effects.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { across } = flatFile();
+const { loop } = curvesFile();
+const { floaters } = effectsFile();
 
 const HEART = 'M0,7.4 C1,10 5,10 5,6.6 C5,3.6 1.6,1.6 0,0 |'; // 10 wide, 9.3 high, its tip at 0,0
 const heartAt = (x, y, size) => [x, y - 4.65 * size, size];
@@ -469,7 +480,7 @@ const BUILT = [
   { id: 'column3d', name: 'Column', count: 110, min: 12, tags: 'pillar temple greek roman post', gen: (n) => lathe(COLUMN, n) },
 ];
 
-export const EXTRA_SHAPES = [
+const EXTRA_SHAPES = [
   ...BASIC,
   ...put('basic', 'flat', 'More filled shapes', FILLED),
   ...put('basic', 'flat', 'Lines', LINES),
@@ -484,3 +495,6 @@ export const EXTRA_SHAPES = [
   ...put('solid', 'solid', 'Things', THINGS),
   ...put('solid', 'solid', 'Plants and animals', GROWN),
 ];
+
+return { EXTRA_SHAPES };
+});

@@ -101,25 +101,36 @@ function leastGap(p, row, skip = -1) {
 
 /**
  * Can one of the points from `fixed` on be nearer to another point than TIGHT times the usual gap? A quick
- * look with squares, each pair once. It says yes a hair too early rather than too late (squares are right
- * to 15 digits, the hair is the ninth), so a no is sure: nearly every time that is the answer, and the
- * slower look at the gaps themselves is not needed.
+ * look with squares. It says yes a hair too early rather than too late (squares are right to 15 digits, the
+ * hair is the ninth), so a no is sure: nearly every time that is the answer, and the slower look at the gaps
+ * themselves is not needed.
  */
 function mayBeTight(pts, fixed) {
-  const row = inRow(pts);
-  const square = new Float64Array(pts.length).fill(Infinity);
-  for (let i = 0; i < pts.length; i++) {
-    const [x, y, z] = [row[3 * i], row[3 * i + 1], row[3 * i + 2]];
-    let mine = square[i];
-    for (let j = i + 1; j < pts.length; j++) {
-      const d = (x - row[3 * j]) * (x - row[3 * j]) + (y - row[3 * j + 1]) * (y - row[3 * j + 1]) + (z - row[3 * j + 2]) * (z - row[3 * j + 2]);
+  const n = pts.length;
+  if (!pts.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]))) return true; // (the slower look decides)
+  // (in the order of their x: for most pairs one look at the x says that they are too far apart, as in `thin` of shape-kit.js)
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => pts[a][0] - pts[b][0] || a - b);
+  const row = inRow(order.map((i) => pts[i]));
+  const square = new Float64Array(n);
+  for (let a = 0; a < n; a++) {
+    const [x, y, z] = [row[3 * a], row[3 * a + 1], row[3 * a + 2]];
+    let mine = Infinity;
+    for (let b = a + 1; b < n; b++) {
+      const dx = x - row[3 * b];
+      if (dx * dx >= mine) break;
+      const d = dx * dx + (y - row[3 * b + 1]) * (y - row[3 * b + 1]) + (z - row[3 * b + 2]) * (z - row[3 * b + 2]);
       if (d < mine) mine = d;
-      if (d < square[j]) square[j] = d;
     }
-    square[i] = mine;
+    for (let b = a - 1; b >= 0; b--) {
+      const dx = x - row[3 * b];
+      if (dx * dx >= mine) break;
+      const d = dx * dx + (y - row[3 * b + 1]) * (y - row[3 * b + 1]) + (z - row[3 * b + 2]) * (z - row[3 * b + 2]);
+      if (d < mine) mine = d;
+    }
+    square[order[a]] = mine;
   }
-  const limit = TIGHT * TIGHT * Float64Array.from(square).sort()[pts.length >> 1] * (1 + 1e-9);
-  for (let i = fixed; i < pts.length; i++) if (square[i] <= limit) return true;
+  const limit = TIGHT * TIGHT * Float64Array.from(square).sort()[n >> 1] * (1 + 1e-9);
+  for (let i = fixed; i < n; i++) if (square[i] <= limit) return true;
   return false;
 }
 

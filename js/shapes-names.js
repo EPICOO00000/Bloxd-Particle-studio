@@ -3,7 +3,16 @@
 // its line here; the tab sorts them under their first letter.
 
 import { drawnShape } from './shape-kit.js';
-import { phrase, slug, countFor, noteBreaks, VOCAB_TEXTS } from './shapes-vocab.js';
+import { unpack as vocabFile } from './shapes-vocab.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { phrase, slug, countFor, noteBreaks, VOCAB_TEXTS } = vocabFile();
 
 const NAMES = `
   AARAV AARON ABBY ABDUL ABEL ABIGAIL ABRAHAM ADA ADAM ADEL ADELE ADITI ADRIAN ADRIANA AGATHA AGNES AHMED AIDAN AIDEN AIKO AISHA AKIRA ALAN
@@ -89,7 +98,7 @@ const names = NAMES.trim().split(/\s+/).filter((name) => {
   return true;
 }).sort((a, b) => (a < b ? -1 : 1));
 
-export const NAME_SHAPES = names.map((name) => {
+const NAME_SHAPES = names.map((name) => {
   noteBreaks(name);
   return drawnShape({
     id: `name-${slug(name)}`, name: `The name ${name}`, cat: 'names', sub: name[0], label: name, tags: `${name} name first text writing who`,
@@ -98,4 +107,7 @@ export const NAME_SHAPES = names.map((name) => {
 });
 
 /** The headings of the Names tab: the first letters, in the order of the alphabet. */
-export const NAME_HEADINGS = [...new Set(names.map((name) => name[0]))];
+const NAME_HEADINGS = [...new Set(names.map((name) => name[0]))];
+
+return { NAME_HEADINGS, NAME_SHAPES };
+});

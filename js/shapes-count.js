@@ -4,8 +4,18 @@
 // written with the stroke letters of shapes-text.js (see wordDrawing).
 
 import { drawnShape, parsePath, placeDrawing, joinDrawings, fitDrawing, RAD, fix } from './shape-kit.js';
-import { LETTERS, DIGITS, SMALL, BARS, text } from './shapes-text.js';
-import { wordDrawing } from './shapes-words.js';
+import { unpack as textFile } from './shapes-text.js';
+import { unpack as wordsFile } from './shapes-words.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { LETTERS, DIGITS, SMALL, BARS, text } = textFile();
+const { wordDrawing } = wordsFile();
 
 // ---------------------------------------------------------------- numbers and scores
 
@@ -16,18 +26,18 @@ const SCORE_SIGNS = {
   '%': 'M7,10 L1,0 O1.8,8.2 1.7 O6.2,1.8 1.7',
   '#': 'M2,0 L3,10 M5,0 L6,10 M0.5,3.3 L7,3.3 M1,6.7 L7.5,6.7',
 };
-export const sign = (ch) => DIGITS[ch] || SCORE_SIGNS[ch] || SMALL[ch] || LETTERS[ch];
-export const written = (what) => wordDrawing(what, sign);
+const sign = (ch) => DIGITS[ch] || SCORE_SIGNS[ch] || SMALL[ch] || LETTERS[ch];
+const written = (what) => wordDrawing(what, sign);
 
 // Written small (on a card, in a ring), four numbers are drawn another way. In the usual 3, 6, 8 and 9 two
 // curves touch without crossing, and at a small size the particles on either side of that spot sit on top of each other.
-export const SMALL_DIGITS = {
+const SMALL_DIGITS = {
   3: 'M0.4,10 L5.6,10 L2.6,6.2 A2.7,3.1 3.1 92 -150',
   6: 'O3,3 3 M0.88,5.12 Q1.6,8.6 4.8,10',
   8: 'M3,5.2 C6.4,7.4 5,10 3,10 C1,10 -0.4,7.4 3,5.2 C6.8,2.8 5.4,0 3,0 C0.6,0 -0.8,2.8 3,5.2',
   9: 'O3,7 3 M5.12,4.88 Q4.4,1.4 1.2,0',
 };
-export const writtenSmall = (what) => wordDrawing(what, (ch) => SMALL_DIGITS[ch] || sign(ch));
+const writtenSmall = (what) => wordDrawing(what, (ch) => SMALL_DIGITS[ch] || sign(ch));
 
 const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const TEENS = ['ten', 'eleven', 'twelve dozen', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
@@ -238,4 +248,7 @@ const SIGNS = [
 
 const signs = SIGNS.map(([id, name, s, d, sub, more]) => text(`sign-${id}`, name, 'numbers', s, d, { sub, tags: `${s} ${more}` }));
 
-export const COUNT_SHAPES = [...bigger, ...circled, ...scores, ...romans, ...digitals, ...dominoes, ...cards, ...clocks, ...mayans, ...signs];
+const COUNT_SHAPES = [...bigger, ...circled, ...scores, ...romans, ...digitals, ...dominoes, ...cards, ...clocks, ...mayans, ...signs];
+
+return { COUNT_SHAPES, SMALL_DIGITS, sign, written, writtenSmall };
+});

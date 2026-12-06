@@ -6,7 +6,16 @@ import {
   TAU, RAD, P, memo, curve, pathPoints, fillPoints, fitBox, dice, smooth,
   parsePath, joinDrawings, placeDrawing, fitDrawing, drawnShape, arcPoly, around, scallop, stamp, fix,
 } from './shape-kit.js';
-import { loop } from './shapes-curves.js';
+import { unpack as curvesFile } from './shapes-curves.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { loop } = curvesFile();
 
 const HEART = 'M0,7.4 C1,10 5,10 5,6.6 C5,3.6 1.6,1.6 0,0 |'; // 10 wide, 9.3 high, its tip at 0,0
 const heartAt = (x, y, size) => [x, y - 4.65 * size, size];
@@ -996,7 +1005,7 @@ const PROGRESS = [
   }),
 ];
 
-export const FORM_SHAPES = [
+const FORM_SHAPES = [
   ...OUTLINES,
   ...put('basic', 'flat', 'More filled shapes', FILLED),
   ...FLAT_CURVES,
@@ -1006,3 +1015,6 @@ export const FORM_SHAPES = [
   ...FRACTALS.map((s) => (s.cat ? s : Object.assign(s, { cat: 'patterns', group: 'flat', sub: 'Fractals' }))),
   ...PROGRESS,
 ];
+
+return { FORM_SHAPES };
+});

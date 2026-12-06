@@ -4,11 +4,19 @@
 import {
   TAU, P, apportion, curve, memo, makeNet, netPoints, pathPoints, resample, drawnShape,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** A closed flat curve t -> [x, y] (t from 0 to 1) as a drawing. */
-export function loop(fn, samples = 360) {
+function loop(fn, samples = 360) {
   const poly = Array.from({ length: samples }, (_, i) => fn(i / samples));
   poly.push(poly[0]);
   return { polys: [poly], dots: [] };
@@ -310,4 +318,7 @@ const SPACE = [
 
 for (const s of SPACE) Object.assign(s, { cat: 'curves', group: 'solid', sub: 'More curves in 3D' });
 
-export const CURVE_SHAPES = [...FLAT, ...SPACE];
+const CURVE_SHAPES = [...FLAT, ...SPACE];
+
+return { CURVE_SHAPES, loop };
+});

@@ -4,6 +4,14 @@
 // picture.
 
 import { drawnShape, parsePath, joinDrawings, spin, stamp, around } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const HEART = 'M0,7.4 C1,10 5,10 5,6.6 C5,3.6 1.6,1.6 0,0 |';
 const DROP = 'M0,10 C0.6,7.5 3.6,5.5 3.6,3.2 A0,3.2 3.6 0 -180 C-3.6,5.5 -0.6,7.5 0,10';
@@ -108,7 +116,7 @@ const CHARACTERS = [
 
 const pictures = (cat, sub, list) => list.map(([id, name, draw, extra = {}]) => drawnShape({ id, name, cat, sub, draw, ...extra }));
 
-export const MARK_SHAPES = [
+const MARK_SHAPES = [
   ...pictures('symbols', 'Arrows', ARROWS),
   ...pictures('symbols', 'Signs', SIGNS),
   ...pictures('symbols', 'Hearts and sparkles', HEARTS),
@@ -117,3 +125,6 @@ export const MARK_SHAPES = [
   ...pictures('faces', 'Smileys', SMILEYS),
   ...pictures('faces', 'Characters', CHARACTERS),
 ];
+
+return { MARK_SHAPES };
+});

@@ -4,7 +4,16 @@
 // shapes-vocab.js and then bent; a new word is one more entry in BENT.
 
 import { drawnShape, placeDrawing, joinDrawings } from './shape-kit.js';
-import { phrase, slug, countFor, noteBreaks } from './shapes-vocab.js';
+import { unpack as vocabFile } from './shapes-vocab.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { phrase, slug, countFor, noteBreaks } = vocabFile();
 
 // The words that are bent. (Their straight versions are in the Words tab.)
 const BENT = `
@@ -134,4 +143,7 @@ const rings = BENT.filter((text) => letters(text) >= 6).map((text) => {
   });
 });
 
-export const BENT_SHAPES = [...arches, ...valleys, ...waves, ...circles, ...columns, ...rings];
+const BENT_SHAPES = [...arches, ...valleys, ...waves, ...circles, ...columns, ...rings];
+
+return { BENT_SHAPES };
+});

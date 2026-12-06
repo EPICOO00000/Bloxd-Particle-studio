@@ -3,10 +3,22 @@
 // signs), and arrows for every direction.
 
 import { drawnShape, parsePath, placeDrawing, joinDrawings, fitDrawing, drawingNet, spreadPoints, apportion, fix } from './shape-kit.js';
-import { LETTERS, SMALL, DIGITS, glyph, DROP } from './shapes-text.js';
-import { outline } from './shapes-words.js';
-import { phrase, slug } from './shapes-vocab.js';
-import { minis, pictureOf } from './shapes-combos.js';
+import { unpack as textFile } from './shapes-text.js';
+import { unpack as wordsFile } from './shapes-words.js';
+import { unpack as vocabFile } from './shapes-vocab.js';
+import { unpack as combosFile } from './shapes-combos.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { LETTERS, SMALL, DIGITS, glyph, DROP } = textFile();
+const { outline } = wordsFile();
+const { phrase, slug } = vocabFile();
+const { minis, pictureOf } = combosFile();
 
 const lazy = (make) => {
   let value;
@@ -186,4 +198,7 @@ const slantedShapes = [
   ...Object.entries(DIGITS).map(([ch, d]) => slantedSign(`slanted-digit-${ch}`, `Slanted number ${ch}`, 'numbers', 'Slanted numbers', d, `${ch} italic leaning`)),
 ];
 
-export const LABEL_SHAPES = [...bubbleWords, ...speechWords, ...speechPictures, ...keys, ...arrows, ...slantedShapes];
+const LABEL_SHAPES = [...bubbleWords, ...speechWords, ...speechPictures, ...keys, ...arrows, ...slantedShapes];
+
+return { LABEL_SHAPES };
+});

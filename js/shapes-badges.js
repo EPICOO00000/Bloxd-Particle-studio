@@ -4,8 +4,18 @@
 // shapes-text.js; a new frame is one entry in FRAMES.
 
 import { parsePath, drawingNet, spreadPoints, apportion, around } from './shape-kit.js';
-import { LETTERS } from './shapes-text.js';
-import { minis, pictureOf } from './shapes-combos.js';
+import { unpack as textFile } from './shapes-text.js';
+import { unpack as combosFile } from './shapes-combos.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { LETTERS } = textFile();
+const { minis, pictureOf } = combosFile();
 
 const corners = (k, radius, first = 90) => Array.from({ length: k }, (_, i) => around(0, 0, radius, first + (360 * i) / k));
 const STAR = `M${Array.from({ length: 10 }, (_, i) => around(0, 0, i % 2 ? 0.68 : 1, 90 + 36 * i)).join(' L')} Z`;
@@ -75,4 +85,7 @@ const letterBadges = FRAMES.filter(([id]) => LETTER_FRAMES.includes(id)).flatMap
   `${letter} ${words} badge monogram initial team sign`, frame, pictureOf(d), size * 0.92, up, 14,
 )));
 
-export const BADGE_SHAPES = [...pictureBadges, ...letterBadges];
+const BADGE_SHAPES = [...pictureBadges, ...letterBadges];
+
+return { BADGE_SHAPES };
+});

@@ -3,6 +3,14 @@
 // ("drawings"), in whatever units suit the picture.
 
 import { drawnShape, parsePath, joinDrawings, spin, stamp, around } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const HEART = 'M0,7.4 C1,10 5,10 5,6.6 C5,3.6 1.6,1.6 0,0 |';
 const SPARKLE = 'M0,5 Q1.3,1.3 5,0 Q1.3,-1.3 0,-5 Q-1.3,-1.3 -5,0 Q-1.3,1.3 0,5';
@@ -137,7 +145,7 @@ const CHARACTERS = [
 const pictures = (cat, sub, list) => list.map(([id, name, draw, extra = {}]) => drawnShape({ id, name, cat, sub, draw, ...extra }));
 const starSign = ([id, name, draw, extra]) => [id, name, draw, { tags: `zodiac star sign horoscope ${extra.tags}` }];
 
-export const SIGN_SHAPES = [
+const SIGN_SHAPES = [
   ...pictures('symbols', 'Arrows', ARROWS),
   ...pictures('symbols', 'Signs', SIGNS),
   ...pictures('symbols', 'Hearts and sparkles', HEARTS),
@@ -147,3 +155,6 @@ export const SIGN_SHAPES = [
   ...pictures('faces', 'Smileys', SMILEYS),
   ...pictures('faces', 'Characters', CHARACTERS),
 ];
+
+return { SIGN_SHAPES };
+});

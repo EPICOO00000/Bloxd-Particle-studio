@@ -7,6 +7,14 @@ import {
   family, edgeOf as edge, mirrored, joined, resized, at, path, closed, circle, oval, arc, dot, box, bow, bowTo, wavy, zigzag, add, mid, polar, ringOf, ball,
   star, heart, sparkle, diamond, roundedBox, left, beyond,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -491,5 +499,8 @@ const crowns = family({
   }),
 });
 
-export const ITEM_SHAPES = [...swords, ...potions, ...keys, ...shields, ...gems, ...wands, ...axes, ...crowns];
-export const ITEM_HEADINGS = ['Swords', 'Potions', 'Keys', 'Shields', 'Gems', 'Wands and staffs', 'Axes and hammers', 'Crowns'];
+const ITEM_SHAPES = [...swords, ...potions, ...keys, ...shields, ...gems, ...wands, ...axes, ...crowns];
+const ITEM_HEADINGS = ['Swords', 'Potions', 'Keys', 'Shields', 'Gems', 'Wands and staffs', 'Axes and hammers', 'Crowns'];
+
+return { ITEM_HEADINGS, ITEM_SHAPES };
+});

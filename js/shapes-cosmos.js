@@ -6,6 +6,14 @@ import {
   family, edgeOf as edge, mirrored, joined, placed, at, path, closed, circle, oval, dot, box, bow, bowTo, wavy, add, mid, polar, ball,
   star, sparkle, roundedBox, left,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -330,5 +338,8 @@ const aliens = family({
   }),
 });
 
-export const COSMOS_SHAPES = [...rockets, ...saucers, ...starships, ...planets, ...aliens];
-export const COSMOS_HEADINGS = ['Rockets', 'Flying saucers', 'Starships', 'Planets', 'Aliens'];
+const COSMOS_SHAPES = [...rockets, ...saucers, ...starships, ...planets, ...aliens];
+const COSMOS_HEADINGS = ['Rockets', 'Flying saucers', 'Starships', 'Planets', 'Aliens'];
+
+return { COSMOS_HEADINGS, COSMOS_SHAPES };
+});

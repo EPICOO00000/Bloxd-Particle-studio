@@ -7,11 +7,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SHAPES, SHAPE_BY_ID, CATEGORIES, shapePoints, defaultParams, shapeCaption } from '../js/shapes.js';
-import { inWords, romanNumeral } from '../js/shapes-numbers.js';
-import { slug, breakAt, writable, phrase } from '../js/shapes-vocab.js';
+import { SHARD } from './shard.mjs';
+import { allShapes, SHAPE_BY_ID, CATEGORIES, shapePoints, defaultParams, shapeCaption } from '../js/shapes.js';
+import { unpack as numbersFile } from '../js/shapes-numbers.js';
+import { unpack as vocabFile } from '../js/shapes-vocab.js';
 import { shapeDigests } from '../tools/shape-digests.mjs';
-import { WHEELS } from '../js/shapes-spiro.js';
+import { unpack as spiroFile } from '../js/shapes-spiro.js';
+
+const SHAPES = allShapes(); // (this works out the whole library)
+const { inWords, romanNumeral } = numbersFile();
+const { slug, breakAt, writable, phrase } = vocabFile();
+const { WHEELS } = spiroFile();
 
 const root = new URL('..', import.meta.url);
 const points = (id, params = {}) => shapePoints(id, SHAPE_BY_ID[id].count, { ...defaultParams(id), ...params });
@@ -24,14 +30,16 @@ const groups = (values, gap) => values.slice().sort((a, b) => a - b).reduce((cou
 
 test('every shape gives the points it gave: the fingerprint of every heading is what it was', () => {
   const noted = JSON.parse(fs.readFileSync(new URL('tests/shape-digests.json', root), 'utf8'));
-  const now = shapeDigests();
-  const changed = Object.keys(now).filter((key) => now[key] !== noted[key]);
+  // (a run of `npm test` takes its part of the headings: one of every so many. The headings themselves are all looked at.)
+  const now = shapeDigests((heading) => heading % SHARD.count === SHARD.index);
+  const changed = Object.keys(now).filter((key) => now[key] !== null && now[key] !== noted[key]);
   const gone = Object.keys(noted).filter((key) => !(key in now));
+  assert.deepEqual(Object.keys(now).filter((key) => !(key in noted)), [], 'a heading that is not noted yet: run "node tools/shape-digests.mjs"');
   // After adding shapes on purpose, "node tools/shape-digests.mjs" notes the new fingerprints. If nothing was added
   // under a heading that is named here, a shape that was there gives other points than before: saved scenes change.
   assert.deepEqual(changed, [], `these headings have other shapes or other points than noted: ${changed.join('; ')}`);
   assert.deepEqual(gone, [], `these headings are gone: ${gone.join('; ')}`);
-  assert.equal(Object.values(now).reduce((sum, text) => sum + Number(text.split(' ')[0]), 0), SHAPES.length);
+  if (SHARD.count === 1) assert.equal(Object.values(now).reduce((sum, text) => sum + Number(text.split(' ')[0]), 0), SHAPES.length);
 });
 
 // ---------------------------------------------------------------- numbers
@@ -609,7 +617,7 @@ test('the page: a big tab is folded, and a search shows what it found a few hund
   assert.ok(app.includes('const folded = size > most + 8 && !unfolded.has(key);'));
   assert.ok(app.includes('`Show all ${size}`') && app.includes('`Show ${some} more`'));
   // the button that was pressed is gone: the first of the shapes it brought is where the keyboard is
-  assert.ok(app.includes('if (next && made.has(next.id)) made.get(next.id).focus({ preventScroll: true });'));
+  assert.ok(app.includes('if (next && made.has(next.id)) made.get(next.id).firstChild.focus({ preventScroll: true });'));
   assert.ok(app.includes('list.slice(0, found).forEach(add);'));
   assert.match(css, /\.shape-grid \.shape-more \{\s*grid-column: 1 \/ -1;/);
   // with these numbers no tab shows more than a few hundred buttons at once, whatever it holds
@@ -622,11 +630,43 @@ test('the page: a big tab is folded, and a search shows what it found a few hund
     // (the Letters tab is not folded: an alphabet is looked at as a whole)
     if (tab.id === 'letters') assert.equal(shown, list.length);
   }
-  // the tabs: 32 names that fit a button of the narrow panel (eight full rows of four)
+  // the tabs: 32 names that fit a button of the narrow panel
   assert.deepEqual(CATEGORIES.map((c) => c.name), ['Basic', '3D', 'Letters', 'Words', 'Names', 'Numbers', 'Symbols', 'Faces', 'Nature', 'Animals', 'Food', 'Things',
     'Travel', 'Costume', 'Pixel art', 'Curves', 'Patterns', 'Effects', 'Combos', 'Framed', 'Decorated', 'Monsters', 'Robots', 'Items', 'Space', 'Mandalas', 'Buildings', 'Sea',
     'Loot', 'Gear', '3D loot', '3D gear']);
   for (const c of CATEGORIES) assert.ok(c.name.length <= 9, c.name);
+});
+
+test('the page: the tabs stand in a few groups, with a group for what the visitor keeps and has used', () => {
+  const app = fs.readFileSync(new URL('js/app.js', root), 'utf8');
+  const css = fs.readFileSync(new URL('css/style.css', root), 'utf8');
+  const html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const groups = new Function(`return ${/const TAB_GROUPS = (\[[\s\S]*?\n\]);/.exec(app)[1]};`)();
+  assert.ok(groups.length >= 5 && groups.length <= 8, `${groups.length} groups`);
+  assert.equal(new Set(groups.map((g) => g.id)).size, groups.length);
+  // every tab of the library is in exactly one group, and no group has more tabs than two rows hold
+  const tabs = groups.flatMap((g) => g.tabs);
+  assert.equal(new Set(tabs).size, tabs.length, 'a tab is in two groups');
+  assert.deepEqual(tabs.filter((id) => id !== 'fav' && id !== 'lately').sort(), CATEGORIES.map((c) => c.id).sort());
+  for (const g of groups) assert.ok(g.tabs.length >= 2 && g.tabs.length <= 8 && g.name.length <= 10, g.name);
+  assert.deepEqual(groups[0].tabs, ['fav', 'lately'], 'the visitor\'s own lists come first');
+  // the page opens on the plain shapes: the first tab of the library
+  assert.ok(app.includes("let tab = recalled('picker.tab', 'basic');") && app.includes("if (!groupOf(tab)) tab = 'basic';"));
+  assert.equal(groups.find((g) => g.tabs.includes('basic')).tabs[0], CATEGORIES[0].id);
+  // the two rows of buttons are in the page, the groups above the tabs, and both wrap
+  assert.ok(html.indexOf('id="shape-groups"') > 0 && html.indexOf('id="shape-groups"') < html.indexOf('id="shape-tabs"') && html.indexOf('id="shape-tabs"') < html.indexOf('id="shapes"'));
+  assert.match(css, /\.shape-groups, \.shape-tabs \{ display: flex; flex-wrap: wrap; gap: 3px; \}/);
+  // a favourite is kept with the star in the corner of a shape, or with the key * on it; a shape that is added is listed
+  assert.ok(app.includes("onclick: () => toggleFavourite(s)") && app.includes("const on = e.key === '*' && e.target instanceof Element ? e.target.closest('button[data-shape]') : null;"));
+  const choose = app.slice(app.indexOf('function chooseShape(id) {'), app.indexOf('\n}\n', app.indexOf('function chooseShape(id) {')));
+  assert.ok(choose.includes("noteOwn('lately', id);") && choose.includes('ownChanged();'));
+  assert.ok(app.includes('const FAV_MAX = 300;') && app.includes('const LATELY_MAX = 32;'));
+  // the lists are kept between visits, and what is read back is a list of words or nothing
+  assert.ok(app.includes("const ownList = (tab) => recalled(OWN_TABS[tab].key, []).filter((id) => typeof id === 'string').slice(0, OWN_TABS[tab].most);"));
+  // the big picture: when the mouse rests on a shape, not for a finger, and gone when the grid scrolls
+  assert.ok(html.includes('id="shape-peek"') && app.includes('const PEEK_AFTER = 350;'));
+  assert.ok(app.includes("if (e.pointerType === 'touch' || !(e.target instanceof Element)) return;") && app.includes("grid.addEventListener('scroll', hide, { passive: true });"));
+  assert.match(css, /\.shape-peek \{[^}]*pointer-events: none;/);
 });
 
 test('the page: a row of shapes stays in view, however many rows of tabs there are', () => {
@@ -657,6 +697,6 @@ test('the page: a row of shapes stays in view, however many rows of tabs there a
   assert.ok(app.includes('measureAddPart(); // (the note takes room, or gives it back)'));
   assert.ok(app.includes("window.addEventListener('resize', measureAddPart);"));
   // the tabs themselves: rows as low as they can be read, and of the old height where a finger presses them
-  assert.match(css, /\.shape-tabs button \{ padding: 2px 1px; font-size: 12px; line-height: 16px; min-width: 0; \}/);
-  assert.match(css, /\.shape-tabs button \{ padding: 4px 1px; \}/);
+  assert.match(css, /\.shape-groups button, \.shape-tabs button \{ flex: 1 1 auto; padding: 2px 6px; font-size: 12px; line-height: 16px; min-width: 0; \}/);
+  assert.match(css, /\.shape-groups button, \.shape-tabs button \{ padding: 6px 10px; \}/);
 });

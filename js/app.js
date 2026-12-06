@@ -3,7 +3,10 @@
 // edits.js and moves.js, the code generator in codegen.js and the 3D view in
 // viewport.js.
 
-import { SHAPES, SHAPE_BY_ID, CATEGORIES, shapePoints, defaultParams, searchShapes, prepareSearch, shapeCaption, MAX_COUNT } from './shapes.js';
+import {
+  SHAPE_BY_ID, SHAPE_TOTAL, CATEGORIES, shapePoints, shapesIn, tabReady, defaultParams, searchShapes, prepareSearch, searchReady,
+  shapeCaption, MAX_COUNT,
+} from './shapes.js';
 import {
   TEXTURES, PLACEHOLDER_TEXTURES, BLEND_MODES, LIFE_PER_SECOND, createObject, sanitizeScene,
   computeParticles, sceneDuration, sceneTree, isGroup, rgbToHex, localPoints,
@@ -32,7 +35,7 @@ import { createLibrary, browserStores, cleanName, cleanThumb, fileNameOf, nameOf
 import { createScenes } from './library-ui.js';
 import { createTimeline } from './timeline.js';
 import { assetUrl } from './assets.js';
-import { $, h, clone, round, selectOnEntry, category, recall, keep } from './ui.js';
+import { $, h, clone, round, selectOnEntry, category, recall, recalled, keep } from './ui.js';
 
 const MANY_PARTICLES = 600; // above this one click may lag slower devices
 /**
@@ -1986,6 +1989,10 @@ function chooseShape(id) {
   const key = node && node.shape !== 'point' ? node.keys[pick.index] : null;
   endPick();
   const def = SHAPE_BY_ID[id];
+  if (def) {
+    noteOwn('lately', id);
+    ownChanged();
+  }
   if (!key || !def) { addObject(id); return; }
   stopPlaying();
   key.form = { shape: id, count: def.count, params: defaultParams(id) };
@@ -2932,25 +2939,82 @@ const FOLD_FROM = 900; // a tab with more shapes than this shows the beginning o
 const FOUND_AT_ONCE = 200; // of what a search finds, so many at a time
 
 /**
- * The shape library: tabs, a search box and a grid of buttons. Inside a tab the
- * shapes stand under headings. Only the shapes on show are in the page; a button
- * is made the first time it is needed and kept, and its picture is drawn when it
- * first comes into view, so a long tab or a wide search stays quick.
+ * The tabs of the shape library in groups: a handful of buttons lead to all of
+ * them, and only the tabs of one group are on show. "Mine" holds what the
+ * visitor keeps (Favourites) and what was added last (Used lately): see
+ * OWN_TABS. Every tab of the library is in exactly one group (the tests check).
+ */
+const TAB_GROUPS = [
+  { id: 'mine', name: 'Mine', star: true, tabs: ['fav', 'lately'] },
+  { id: 'shapes', name: 'Shapes', tabs: ['basic', 'solid', 'curves', 'patterns', 'mandalas', 'effects'] },
+  { id: 'text', name: 'Text', tabs: ['letters', 'words', 'names', 'numbers'] },
+  { id: 'pictures', name: 'Pictures', tabs: ['symbols', 'faces', 'nature', 'animals', 'food', 'things', 'travel', 'costume'] },
+  { id: 'mixes', name: 'Mixes', tabs: ['pixel', 'combos', 'framed', 'decorated'] },
+  { id: 'worlds', name: 'Worlds', tabs: ['monsters', 'robots', 'space', 'buildings', 'sea'] },
+  { id: 'game', name: 'Game items', tabs: ['items', 'loot', 'gear', 'loot3d', 'gear3d'] },
+];
+/** A star, drawn (a letter of that look is not in every font). */
+function starIcon() {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [name, value] of [['class', 'star'], ['viewBox', '0 0 24 24'], ['width', '12'], ['height', '12'], ['aria-hidden', 'true']]) svg.setAttribute(name, value);
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('d', 'M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z');
+  svg.append(path);
+  return svg;
+}
+const FAV_MAX = 300; // so many shapes can be kept as favourites
+const LATELY_MAX = 32; // so many of the shapes that were added last are listed
+/** The two tabs of the visitor's own: a list of shape ids each, kept between visits. */
+const OWN_TABS = {
+  fav: { name: 'Favourites', key: 'picker.fav', most: FAV_MAX, empty: 'Nothing here yet. Point at a shape and click the star in its corner: it is kept here.' },
+  lately: { name: 'Used lately', key: 'picker.lately', most: LATELY_MAX, empty: 'The shapes you add are listed here, the last one first.' },
+};
+const ownList = (tab) => recalled(OWN_TABS[tab].key, []).filter((id) => typeof id === 'string').slice(0, OWN_TABS[tab].most);
+const isFavourite = (id) => ownList('fav').includes(id);
+/** A shape goes to the front of one of the visitor's lists (`on` false: out of it). */
+function noteOwn(tab, id, on = true) {
+  const list = ownList(tab).filter((other) => other !== id);
+  if (on) list.unshift(id);
+  keep(OWN_TABS[tab].key, list.slice(0, OWN_TABS[tab].most));
+}
+/** Told when a list of the visitor's own changes, so the picker shows it as it is now (set by bindShapePicker). */
+let ownChanged = () => {};
+/** The shape library is in sight for the first time: its buttons are made now (set by bindShapePicker). */
+let pickerShown = () => {};
+
+/**
+ * The shape library: groups of tabs, tabs, a search box and a grid of buttons.
+ * Inside a tab the shapes stand under headings. Only the shapes on show are in
+ * the page; a button is made the first time it is needed and kept, and its
+ * picture is drawn when it first comes into view, so a long tab or a wide
+ * search stays quick.
  *
- * The library has thousands of shapes. A big tab shows the first rows under
- * each heading with a "Show all" button, so that every heading of the tab is
- * in reach; a search shows what it found a few hundred at a time.
+ * The library has tens of thousands of shapes, in files that are worked out
+ * when they are needed (js/shapes.js). So nothing is made here before the Add
+ * part is opened; a tab is worked out when it is clicked; and the search is
+ * got ready in the background from then on, a little at a time.
+ *
+ * A big tab shows the first rows under each heading with a "Show all" button,
+ * so that every heading of the tab is in reach; a search shows what it found a
+ * few hundred at a time.
  */
 function bindShapePicker() {
   const search = $('#shape-search');
+  const groups = $('#shape-groups');
   const tabs = $('#shape-tabs');
   const grid = $('#shapes');
   const hint = $('#shape-note');
   const made = new Map();
   const blank = new Map(); // picture (canvas) -> its shape, until it is drawn
   const unfolded = new Set(); // 'tab/Heading': the headings that were opened with "Show all"
-  let tab = CATEGORIES[0].id;
+  const nameOf = (id) => (OWN_TABS[id] ? OWN_TABS[id].name : CATEGORIES.find((c) => c.id === id).name);
+  const groupOf = (id) => TAB_GROUPS.find((g) => g.tabs.includes(id));
+  let tab = recalled('picker.tab', 'basic');
+  if (!groupOf(tab)) tab = 'basic';
   let found = FOUND_AT_ONCE; // how many of the shapes a search found are on show
+  let awake = false; // the Add part has been opened: the buttons are there
 
   const draw = (canvas) => {
     const shape = blank.get(canvas);
@@ -2966,18 +3030,79 @@ function bindShapePicker() {
     ? new IntersectionObserver((seen) => { for (const e of seen) if (e.isIntersecting) draw(e.target); }, { root: grid, rootMargin: '260px 0px' })
     : null;
 
-  const button = (s) => {
+  const starOf = (cell) => cell.lastChild;
+  const setStar = (cell, on) => {
+    const star = starOf(cell);
+    star.setAttribute('aria-pressed', String(on));
+    star.title = on ? 'Take out of Favourites' : 'Keep in Favourites (key *)';
+  };
+  const toggleFavourite = (s) => {
+    const on = !isFavourite(s.id);
+    noteOwn('fav', s.id, on);
+    if (made.has(s.id)) setStar(made.get(s.id), on);
+    if (tab === 'fav' && !search.value.trim()) show(); // (the list on show is the one that changed)
+  };
+
+  /** A shape's place in the grid: the button that adds it, and in its corner the star that keeps it. */
+  const cell = (s) => {
     if (!made.has(s.id)) {
       const picture = h('canvas', { width: 88, height: 88 });
-      made.set(s.id, h('button', {
+      const add = h('button', {
         title: s.name, 'aria-label': `Add ${s.name}`, 'data-shape': s.id,
         onclick: () => chooseShape(s.id),
-      }, picture, h('span', {}, shapeCaption(s)))); // (a long word in it breaks where it reads well)
+      }, picture, h('span', {}, shapeCaption(s))); // (a long word in it breaks where it reads well)
+      // (the star is clicked, or pressed with the key * on the shape: the Tab key goes from shape to shape)
+      const star = h('button', { class: 'shape-star', type: 'button', tabindex: '-1', 'aria-label': `${s.name}: a favourite`, onclick: () => toggleFavourite(s) }, starIcon());
+      made.set(s.id, h('div', { class: 'shape-cell' }, add, star));
       blank.set(picture, s);
       if (watch) watch.observe(picture);
       else draw(picture);
     }
-    return made.get(s.id);
+    const it = made.get(s.id);
+    setStar(it, isFavourite(s.id));
+    return it;
+  };
+
+  /** The shapes of the tab that is open: of a tab of the library, or of one of the visitor's own lists. */
+  const shapesOfTab = () => (OWN_TABS[tab] ? ownList(tab).map((id) => SHAPE_BY_ID[id]).filter(Boolean) : shapesIn(tab));
+
+  // Getting the search ready: the files of the library one after the other, then what the search looks at
+  // (prepareSearch in js/shapes.js). It starts when the page has come up and goes on while the page has
+  // nothing else to do, a piece at a time. When something was typed in the meantime, the rest is done at once,
+  // some pieces at a go with a breath between them, and then the answer is shown.
+  const whenIdle = window.requestIdleCallback ? (act) => window.requestIdleCallback(act, { timeout: 1000 }) : (act) => setTimeout(act, 60);
+  let coming = 0; // the piece that is on its way (0: none)
+  let pieces = 0;
+  let hurry = false; // somebody typed and waits
+  const piece = (rest) => {
+    // somebody waits: pieces for a twelfth of a second, then a breath. Nobody does: as long as the page has nothing else to do.
+    const until = performance.now() + (hurry ? 80 : 0);
+    let more = prepareSearch();
+    while (more && (hurry ? performance.now() < until : rest && rest.timeRemaining() > 12)) more = prepareSearch();
+    if (more) getReady();
+    else if (hurry && awake && search.value.trim()) show();
+  };
+  const getReady = (now = false) => {
+    if (searchReady()) return;
+    if (now && !hurry) {
+      hurry = true;
+      coming = 0; // (the piece that waits for a quiet moment is not waited for)
+    }
+    if (coming) return;
+    const mine = ++pieces;
+    coming = mine;
+    const go = (rest) => {
+      if (coming !== mine) return;
+      coming = 0;
+      piece(rest && typeof rest.timeRemaining === 'function' ? rest : null);
+    };
+    if (hurry) setTimeout(go, 0);
+    else whenIdle(go);
+  };
+
+  const wait = (text) => {
+    grid.replaceChildren(h('p', { class: 'shape-wait muted', role: 'status' }, text));
+    grid.scrollTop = 0;
   };
 
   /**
@@ -2985,20 +3110,51 @@ function bindShapePicker() {
    * stays scrolled to where it is, and that shape is where the keyboard is (the button that was pressed is gone).
    */
   const show = (next = null) => {
+    if (!awake) return;
     const stay = !!next;
     const typed = search.value.trim();
-    const list = typed ? searchShapes(typed) : SHAPES.filter((s) => s.cat === tab);
+    const group = groupOf(tab);
+    if (!typed) group.last = tab; // (a click on the group comes back to this tab)
+    for (const b of groups.children) {
+      const on = !typed && b.dataset.group === group.id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    if (tabs.dataset.group !== group.id) {
+      tabs.dataset.group = group.id;
+      tabs.replaceChildren(...group.tabs.map((id) => h('button', {
+        'data-tab': id, title: OWN_TABS[id] ? OWN_TABS[id].name : `${CATEGORIES.find((c) => c.id === id).size} shapes`,
+        onclick: () => { tab = id; keep('picker.tab', id); search.value = ''; show(); },
+      }, nameOf(id))));
+    }
     for (const b of tabs.children) {
       const on = !typed && b.dataset.tab === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
+    hint.hidden = !typed;
+    // What is not worked out yet is worked out first, with a word in the grid meanwhile (a big tab takes a moment).
+    if (typed && !searchReady()) {
+      hint.textContent = `Looking through ${SHAPE_TOTAL} shapes\u2026`;
+      wait('One moment: the shapes are being got ready.');
+      measureAddPart();
+      getReady(true);
+      return;
+    }
+    if (!typed && !OWN_TABS[tab] && !tabReady(tab)) {
+      wait(`${nameOf(tab)}: one moment\u2026`);
+      measureAddPart();
+      const asked = tab;
+      setTimeout(() => { shapesIn(asked); if (tab === asked && !search.value.trim()) show(); }, 20);
+      return;
+    }
+    const list = typed ? searchShapes(typed) : shapesOfTab();
     const at = grid.scrollTop;
     const cells = [];
     let shown = 0;
     const add = (s) => {
-      const b = button(s);
-      if (shown++ < SHOWN_AT_ONCE) draw(b.firstChild); // what is in view at once has its picture straight away
+      const b = cell(s);
+      if (shown++ < SHOWN_AT_ONCE) draw(b.firstChild.firstChild); // what is in view at once has its picture straight away
       cells.push(b);
     };
     const more = (label, title, act) => h('button', { class: 'shape-more', title, onclick: act }, label);
@@ -3009,8 +3165,11 @@ function bindShapePicker() {
         const first = list[found];
         cells.push(more(`Show ${some} more`, `${list.length - found} more shapes were found`, () => { found += FOUND_AT_ONCE; show(first); }));
       }
+    } else if (OWN_TABS[tab]) {
+      list.forEach(add);
+      if (!list.length) cells.push(h('p', { class: 'shape-wait muted' }, OWN_TABS[tab].empty));
     } else {
-      // in a tab, a heading stands before the first shape of each kind (SHAPES is in that order)
+      // in a tab, a heading stands before the first shape of each kind (shapesIn gives them in that order)
       const kinds = [];
       for (const s of list) {
         if (!kinds.length || kinds[kinds.length - 1].name !== (s.sub || '')) kinds.push({ name: s.sub || '', shapes: [] });
@@ -3033,27 +3192,34 @@ function bindShapePicker() {
     }
     grid.replaceChildren(...cells);
     grid.scrollTop = stay ? at : 0;
-    if (next && made.has(next.id)) made.get(next.id).focus({ preventScroll: true });
-    hint.hidden = !typed;
+    if (next && made.has(next.id)) made.get(next.id).firstChild.focus({ preventScroll: true });
     if (typed) {
       hint.textContent = list.length
-        ? `${list.length} of ${SHAPES.length} shapes. Enter adds the first one.`
+        ? `${list.length} of ${SHAPE_TOTAL} shapes. Enter adds the first one.`
         : `No shape matches \u201c${typed.slice(0, 30)}\u201d. Try a shorter word or pick a kind above.`;
     }
     measureAddPart(); // (the note takes room, or gives it back)
   };
 
-  tabs.replaceChildren(...CATEGORIES.map((c) => {
-    const size = SHAPES.filter((s) => s.cat === c.id).length;
-    return h('button', {
-      'data-tab': c.id, title: `${size} shapes`,
-      onclick: () => { tab = c.id; search.value = ''; show(); },
-    }, c.name);
+  groups.replaceChildren(...TAB_GROUPS.map((g) => {
+    const button = h('button', {
+      'data-group': g.id, title: g.tabs.map(nameOf).join(', '),
+      onclick: () => {
+        // back to the tab of that group that was open last, else to its first one
+        if (groupOf(tab) !== g || search.value.trim()) tab = g.last || g.tabs[0];
+        keep('picker.tab', tab);
+        search.value = '';
+        show();
+      },
+    }, g.star ? starIcon() : null, g.name);
+    return button;
   }));
-  search.placeholder = `Search ${SHAPES.length} shapes`;
+  search.placeholder = `Search ${SHAPE_TOTAL} shapes`;
   search.oninput = () => { found = FOUND_AT_ONCE; show(); };
+  search.onfocus = () => getReady(); // (whoever clicks into the box is about to type)
   search.onkeydown = (e) => {
     if (e.key === 'Enter') {
+      if (!searchReady()) return; // (the answer is on its way: Enter on it adds the first one)
       const first = searchShapes(search.value)[0];
       if (first) chooseShape(first.id);
     } else if (e.key === 'Escape' && search.value) {
@@ -3061,12 +3227,116 @@ function bindShapePicker() {
       show();
     }
   };
-  show();
-  // The search gets ready while the page has nothing else to do, a few thousand shapes at a time:
-  // the first letter that is typed is then answered at once.
-  const whenIdle = window.requestIdleCallback ? (act) => window.requestIdleCallback(act) : (act) => setTimeout(act, 60);
-  const getReady = () => { if (prepareSearch()) whenIdle(getReady); };
-  whenIdle(getReady);
+  // the key * on a shape keeps it, or lets it go (its star is not a stop of the Tab key)
+  grid.addEventListener('keydown', (e) => {
+    const on = e.key === '*' && e.target instanceof Element ? e.target.closest('button[data-shape]') : null;
+    if (!on) return;
+    e.preventDefault();
+    toggleFavourite(SHAPE_BY_ID[on.dataset.shape]);
+  });
+  bindShapePeek(grid);
+
+  ownChanged = () => { if (awake && OWN_TABS[tab] && !search.value.trim()) show(); };
+  pickerShown = () => {
+    if (awake) return;
+    awake = true;
+    show();
+  };
+  // (a moment after the page has come up: the first look belongs to the scene)
+  setTimeout(getReady, 400);
+}
+
+const PEEK_AFTER = 350; // milliseconds the mouse rests on a shape before its big picture comes
+const PEEK_SIZE = 220;
+
+/**
+ * The big picture of a shape: it comes next to the panel when the mouse rests
+ * on a shape's button, and a shape in 3D turns in it, so that things that look
+ * alike in the small pictures (a sword and a key, seen from the side) can be
+ * told apart before they are added.
+ */
+function bindShapePeek(grid) {
+  const peek = $('#shape-peek');
+  const canvas = peek.querySelector('canvas');
+  const name = $('#shape-peek-name');
+  const where = $('#shape-peek-where');
+  let timer = 0;
+  let frame = 0;
+  let on = null; // the shape on show
+
+  const paint = (shape, angle) => {
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.round(PEEK_SIZE * scale);
+    if (canvas.width !== px) canvas.width = canvas.height = px;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, px, px);
+    const pts = shapePoints(shape.id, shape.count, defaultParams(shape.id));
+    const solid = shape.group === 'solid';
+    const drop = shape.drop || 0;
+    const rise = shape.rise || 0;
+    const reach = (px * (solid ? 0.33 : 0.42)) / (1 + (drop + rise) / 2);
+    const dy = shape.id === 'dome' ? 0.35 : (rise - drop) / 2;
+    const [cy, sy, cx, sx] = [Math.cos(angle), Math.sin(angle), Math.cos(0.4), Math.sin(0.4)];
+    const dots = pts.map(([x0, y0, z0]) => {
+      if (!solid) return [x0, y0, 0];
+      const x1 = x0 * cy + z0 * sy;
+      const z1 = -x0 * sy + z0 * cy;
+      return [x1, y0 * cx - z1 * sx, y0 * sx + z1 * cx];
+    });
+    if (solid) dots.sort((a, b) => a[2] - b[2]); // the far ones first: the near ones are drawn over them
+    const dot = (pts.length > 110 ? 3 : pts.length > 60 ? 4 : 5) * scale;
+    for (const [x, y, z] of dots) {
+      // what is further away is smaller and darker
+      const near = solid ? Math.max(0, Math.min(1, 0.5 + z / 2.4)) : 1;
+      const size = dot * (0.7 + 0.5 * near);
+      const light = Math.round(120 + 135 * near);
+      ctx.fillStyle = `rgb(${light}, ${Math.min(255, light + 4)}, ${Math.min(255, light + 13)})`;
+      ctx.fillRect(Math.round(px / 2 + x * reach - size / 2), Math.round(px / 2 - (y - dy) * reach - size / 2), Math.ceil(size), Math.ceil(size));
+    }
+  };
+
+  const hide = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    on = null;
+    peek.hidden = true;
+  };
+  const showFor = (button) => {
+    const shape = SHAPE_BY_ID[button.dataset.shape];
+    if (!shape || isSmall()) return;
+    on = shape;
+    const tab = CATEGORIES.find((c) => c.id === shape.cat);
+    name.textContent = `${shape.name} \u00b7 ${shape.count} particles`;
+    where.textContent = `${tab ? tab.name : ''}${shape.sub ? ` \u203a ${shape.sub}` : ''}${shape.group === 'solid' ? ' \u00b7 in 3D' : ''}`;
+    peek.hidden = false;
+    // next to the panel, level with the button, and all of it inside the window
+    const panel = $('#left').getBoundingClientRect();
+    const at = button.getBoundingClientRect();
+    const high = peek.offsetHeight;
+    peek.style.left = `${Math.round(panel.right + 10)}px`;
+    peek.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - high - 8, at.top + at.height / 2 - high / 2)))}px`;
+    const started = performance.now();
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const turn = (now) => {
+      if (on !== shape) return;
+      paint(shape, 0.6 + (still ? 0 : (now - started) / 1000) * 0.9);
+      if (shape.group === 'solid' && !still) frame = requestAnimationFrame(turn);
+    };
+    turn(started);
+  };
+
+  grid.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch' || !(e.target instanceof Element)) return;
+    const button = e.target.closest('button[data-shape]');
+    if (!button) { hide(); return; }
+    if (on && on.id === button.dataset.shape) return;
+    hide();
+    timer = setTimeout(() => showFor(button), PEEK_AFTER);
+  });
+  grid.addEventListener('pointerleave', hide);
+  grid.addEventListener('pointerdown', hide);
+  grid.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('blur', hide);
 }
 
 function bindTimeline() {
@@ -3170,6 +3440,7 @@ function applyPanels() {
   }
   // nothing open: on a small screen the 3D view takes the whole height
   document.body.classList.toggle('bare', !PANELS.some((p) => shown[p.id]));
+  if (shown.add) pickerShown(); // (the shape library is made when it is first looked at)
   measureAddPart();
 }
 
@@ -3225,9 +3496,29 @@ function bindPanels() {
   applyPanels();
 }
 
+/** What the list in the About window is about. A new one puts the dot on the "?" until the window was opened. */
+const NEWS = '2026-12';
+
+/** The "?" at the end of the top bar: what is new, where to report a problem, and which version this is. */
+function bindAbout() {
+  const button = $('#about');
+  const dialog = $('#about-dialog');
+  button.classList.toggle('has-news', recalled('news.seen', '') !== NEWS);
+  button.onclick = () => {
+    keep('news.seen', NEWS);
+    button.classList.remove('has-news');
+    dialog.showModal();
+    button.blur();
+    // which version the page is: the page on the web carries it (a copy opened from a folder has none)
+    const mine = /var mine = '([0-9a-f]{12})'/.exec(($('#newest') || {}).textContent || '');
+    $('#about-version').textContent = mine ? `Version ${mine[1]}.` : '';
+  };
+}
+
 function bindUi() {
   bindPanels();
   bindShapePicker();
+  bindAbout();
   const closeExamples = bindExamples();
   $('#add-point').onclick = () => addObject('point');
   $('#undo').onclick = undo;

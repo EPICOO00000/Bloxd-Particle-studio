@@ -5,6 +5,14 @@ import {
   TAU, GOLDEN, RAD, P, apportion, resample, curve, ring, flatRing, memo, ease, scatter,
   makeNet, wireNet, netPoints, spreadPoints, pathPoints, fillPoints, lathe, ringStack, drawnShape,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const equal = (parts, n) => apportion(Array(parts).fill(1), n);
@@ -1042,9 +1050,12 @@ const tag = (cat, group, list) => list.map((s) => {
   return s;
 });
 
-export const GEO_SHAPES = [
+const GEO_SHAPES = [
   ...tag('basic', 'flat', BASIC),
   ...tag('solid', 'solid', SOLID),
   ...tag('curves', 'flat', CURVES),
   ...tag('effects', 'solid', EFFECTS),
 ];
+
+return { GEO_SHAPES };
+});

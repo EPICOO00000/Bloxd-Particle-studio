@@ -7,6 +7,14 @@
 import {
   family, outline, mirrored, at, path, closed, circle, oval, dot, bow, bowTo, bend, wavy, zigzag, add, mid, polar, ringOf, ball, roundedBox,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 // ---------------------------------------------------------------- eyes
 //
@@ -208,5 +216,8 @@ function monsters([kind, name, sub, more, count, tops, limbsOf, first]) {
   });
 }
 
-export const MONSTER_SHAPES = KINDS.flatMap(monsters);
-export const MONSTER_HEADINGS = KINDS.map((kind) => kind[2]);
+const MONSTER_SHAPES = KINDS.flatMap(monsters);
+const MONSTER_HEADINGS = KINDS.map((kind) => kind[2]);
+
+return { MONSTER_HEADINGS, MONSTER_SHAPES };
+});

@@ -5,6 +5,14 @@
 import {
   family, edgeOf as edge, joined, path, closed, circle, oval, dot, box, bow, bowTo, bend, wavy, zigzag, add, polar, star, sparkle, roundedBox,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 const bird = (x, y) => path([x - 1.1, y + 0.6], [x, y], [x + 1.1, y + 0.6]);
@@ -216,5 +224,8 @@ const boats = family({
   }),
 });
 
-export const SEA_SHAPES = [...fish, ...jellyfish, ...boats];
-export const SEA_HEADINGS = ['Fish', 'Jellyfish', 'Boats'];
+const SEA_SHAPES = [...fish, ...jellyfish, ...boats];
+const SEA_HEADINGS = ['Fish', 'Jellyfish', 'Boats'];
+
+return { SEA_HEADINGS, SEA_SHAPES };
+});

@@ -9,8 +9,12 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { shard, SHARD, SHARED_OUT, HANDED_ON } from './shard.mjs';
 import * as THREE from '../vendor/three.module.min.js';
-import { SHAPES, CATEGORIES, shapePoints, defaultParams, searchShapes, prepareSearch, shapeCaption, MAX_COUNT } from '../js/shapes.js';
+import {
+  allShapes, shapesIn, shapeById, libraryFiles, tabReady, searchReady, SHAPE_BY_ID, SHAPE_TOTAL, CATEGORIES, shapePoints, defaultParams,
+  searchShapes, prepareSearch, shapeCaption, MAX_COUNT,
+} from '../js/shapes.js';
 import {
   TEXTURES, PLACEHOLDER_TEXTURES, HIDDEN_TEXELS, createObject, sanitizeScene, objectPoints, rotationMatrix,
   computeParticles, sceneDuration, LIFE_PER_SECOND, hexToRgb, rgbToHex, localPoints, posedPoints, poseAtTime, GHOST,
@@ -30,6 +34,9 @@ import { shapeList, shapeTable } from '../tools/shape-list.mjs';
 import { EXAMPLES } from '../js/examples-data.js';
 import { fileURLToPath } from 'node:url';
 
+const SHAPES = allShapes(); // (this works out the whole library)
+// the part of it that this run looks at, in the tests that go through all of it (see shard.mjs: all of it, unless `npm test` runs several at once)
+const MY_SHAPES = shard(SHAPES);
 const root = new URL('..', import.meta.url);
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 
@@ -42,6 +49,26 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const inBox = (shape, point) => point.every((v, axis) => Number.isFinite(v)
   && v <= 1.0001 + (axis === 1 ? shape.rise || 0 : 0) && v >= -1.0001 - (axis === 1 ? shape.drop || 0 : 0));
 
+// `npm test` starts a run for every processor (tools/test.mjs). The tests that go through the whole library take
+// their part of it in each run, and the slow ones that cannot be cut are handed to one run each: tests/shard.mjs
+// names them. A name there that no test has would leave that test to the first run alone, or to none.
+test('the tests: the ones that are shared out between the runs are named as they are called', () => {
+  const names = new Set();
+  for (const file of fs.readdirSync(new URL('tests/', root)).filter((f) => f.endsWith('.test.mjs'))) {
+    const text = fs.readFileSync(new URL(`tests/${file}`, root), 'utf8');
+    for (const m of text.matchAll(/^test\('((?:[^'\\]|\\.)*)'/gm)) names.add(m[1].replace(/\\(.)/g, '$1'));
+  }
+  assert.ok(names.size > 150, `${names.size} tests`);
+  for (const name of [...SHARED_OUT, ...HANDED_ON]) assert.ok(names.has(name), `no test is called "${name}"`);
+  assert.equal(new Set([...SHARED_OUT, ...HANDED_ON]).size, SHARED_OUT.length + HANDED_ON.length, 'a test is named twice');
+  // a run looks at one of every so many shapes, and together the runs look at every one exactly once
+  assert.ok(SHARD.count >= 1 && SHARD.index < SHARD.count);
+  assert.equal(MY_SHAPES.length, SHAPES.filter((_, i) => i % SHARD.count === SHARD.index).length);
+  const runner = fs.readFileSync(new URL('tools/test.mjs', root), 'utf8');
+  assert.ok(runner.includes("env: { ...process.env, BPS_SHARD: `${k}/${runs}` }") && runner.includes("import { SHARED_OUT, HANDED_ON } from '../tests/shard.mjs';"));
+  assert.equal(JSON.parse(fs.readFileSync(new URL('package.json', root), 'utf8')).scripts.test, 'node tools/test.mjs');
+});
+
 test('there are 53190 shapes, each made of dozens of particles, in 32 tabs', () => {
   assert.equal(SHAPES.length, 53190);
   assert.equal(new Set(SHAPES.map((s) => s.id)).size, SHAPES.length, 'duplicate shape id');
@@ -51,7 +78,7 @@ test('there are 53190 shapes, each made of dozens of particles, in 32 tabs', () 
   for (const tab of tabs) assert.ok(SHAPES.some((s) => s.cat === tab), `tab ${tab} is empty`);
   // the picker shows the shapes tab by tab, in this order
   assert.deepEqual([...new Set(SHAPES.map((s) => s.cat))], tabs);
-  for (const s of SHAPES) {
+  for (const s of MY_SHAPES) {
     assert.match(s.id, /^[a-z0-9-]+$/, `id ${s.id}`);
     assert.ok(tabs.includes(s.cat), `${s.id} tab ${s.cat}`);
     assert.ok(s.group === 'flat' || s.group === 'solid', `${s.id} group ${s.group}`);
@@ -82,7 +109,7 @@ test('inside a tab the shapes stand under its headings, in their order', () => {
 });
 
 test('every shape gives the requested number of distinct, finite points', () => {
-  for (const s of SHAPES) {
+  for (const s of MY_SHAPES) {
     for (const n of [s.min, s.count, 37, 120, MAX_COUNT]) {
       const want = Math.max(s.min, n);
       const pts = shapePoints(s.id, want, defaultParams(s.id));
@@ -102,7 +129,7 @@ test('every shape gives the requested number of distinct, finite points', () => 
 });
 
 test('shape sliders stay valid across their whole range', () => {
-  for (const s of SHAPES) {
+  for (const s of MY_SHAPES) {
     const sets = [];
     for (const p of s.params || []) {
       for (const v of [p.min, p.max, (p.min + p.max) / 2]) sets.push([`${p.key}=${v}`, { ...defaultParams(s.id), [p.key]: v }]);
@@ -424,7 +451,7 @@ test('letters, words and pictures have no clumps of particles', () => {
   const tabs = ['letters', 'words', 'names', 'numbers', 'symbols', 'faces', 'nature', 'animals', 'food', 'things', 'travel', 'costume'];
   const drawn = SHAPES.filter((s) => tabs.includes(s.cat));
   assert.equal(drawn.length, 9088);
-  for (const s of drawn) {
+  for (const s of shard(drawn)) {
     const pts = shapePoints(s.id, s.count, defaultParams(s.id));
     const nearest = pts.map((p, i) => {
       let least = Infinity;
@@ -562,34 +589,92 @@ test('the search finds what looking at every shape finds, in the same order', ()
 });
 
 test('the search can be made ready a little at a time, and a search that comes before that is right all the same', () => {
-  // (in a run of its own: here the search has been used, so it is ready)
+  // (in a run of its own: here a search makes all of it ready)
+  assert.equal(searchShapes('star')[0].id, 'star');
   assert.equal(prepareSearch(), false);
+  assert.equal(searchReady(), true);
+  const files = libraryFiles().length;
   const script = `
-    import { SHAPES, searchShapes, prepareSearch } from './js/shapes.js';
-    const out = { steps: [prepareSearch(), prepareSearch(1000), prepareSearch(1)] };
+    import { allShapes, searchShapes, prepareSearch, searchReady, openFiles } from './js/shapes.js';
+    // a piece is a file of the library at first: one for every call
+    const out = { steps: [prepareSearch(), prepareSearch(1000), prepareSearch(1)], open: openFiles().length, ready: [searchReady()] };
     // most of the library is not looked through yet: a search does the rest first
     out.early = ['3d sword 77', 'sea', 'x', 't-rex'].map((text) => searchShapes(text).map((s) => s.id));
     out.after = prepareSearch();
-    // and a library that is made ready to the end, piece by piece
-    out.shapes = SHAPES.length;
+    out.ready.push(searchReady());
+    out.shapes = allShapes().length;
     console.log(JSON.stringify(out));`;
   const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: fileURLToPath(root), encoding: 'utf8', maxBuffer: 1 << 26 }));
-  assert.deepEqual(out.steps, [true, true, true], 'there is more to do after 2500, 3500 and 3501 shapes');
+  assert.deepEqual(out.steps, [true, true, true], 'there is more to do after three files');
+  assert.ok(out.open >= 4 && out.open < files, `${out.open} of the ${files} files are worked out after three calls`);
+  assert.deepEqual(out.ready, [false, true]);
   assert.equal(out.shapes, SHAPES.length);
   assert.deepEqual(out.early, ['3d sword 77', 'sea', 'x', 't-rex'].map((text) => searchShapes(text).map((s) => s.id)));
   assert.equal(out.early[0][0], '3d-sword-77');
   assert.equal(out.after, false, 'a search made all of it ready');
-  const pieces = Math.ceil(SHAPES.length / 2500);
+  // made ready to the end, piece by piece: every file that rests is a piece, and then every 2500 shapes are one
   const counted = execFileSync(process.execPath, ['--input-type=module', '-e', `
-    import { searchShapes, prepareSearch } from './js/shapes.js';
+    import { searchShapes, prepareSearch, openFiles } from './js/shapes.js';
+    const resting = ${files} - openFiles().length;
     let pieces = 0;
     while (prepareSearch()) pieces++;
-    console.log(JSON.stringify([pieces + 1, prepareSearch(), searchShapes('goblet 12')[0].id]));`], { cwd: fileURLToPath(root), encoding: 'utf8' });
-  assert.deepEqual(JSON.parse(counted), [pieces, false, 'goblet-12']);
-  // the page does that while it has nothing else to do, so that the first letter typed is answered at once
+    console.log(JSON.stringify([pieces + 1 - resting, prepareSearch(), searchShapes('goblet 12')[0].id]));`], { cwd: fileURLToPath(root), encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(counted), [Math.ceil(SHAPES.length / 2500), false, 'goblet-12']);
+  // The page does that once it has come up, while it has nothing else to do, so that the first letter typed is
+  // answered at once; and at once, some pieces at a go, when somebody has typed and waits.
   const app = fs.readFileSync(new URL('js/app.js', root), 'utf8');
-  assert.ok(app.includes('const getReady = () => { if (prepareSearch()) whenIdle(getReady); };') && app.includes('whenIdle(getReady);\n}'));
-  assert.ok(app.includes('window.requestIdleCallback ? (act) => window.requestIdleCallback(act) : (act) => setTimeout(act, 60)'), 'and in a browser without requestIdleCallback too');
+  assert.ok(app.includes('let more = prepareSearch();\n    while (more && (hurry ? performance.now() < until : rest && rest.timeRemaining() > 12)) more = prepareSearch();\n    if (more) getReady();'));
+  assert.ok(app.includes('else if (hurry && awake && search.value.trim()) show();'));
+  assert.ok(app.includes('if (hurry) setTimeout(go, 0);\n    else whenIdle(go);') && app.includes('setTimeout(getReady, 400);'));
+  assert.ok(app.includes('window.requestIdleCallback ? (act) => window.requestIdleCallback(act, { timeout: 1000 }) : (act) => setTimeout(act, 60)'), 'and in a browser without requestIdleCallback too');
+  // the buttons of the library are made when the Add part is first opened, not before
+  assert.ok(app.includes('  pickerShown = () => {\n    if (awake) return;\n    awake = true;\n    show();\n  };'));
+  assert.ok(app.includes('if (shown.add) pickerShown();'));
+});
+
+// The library is in some fifty files, and a file is worked out when one of its shapes is needed: the page
+// starts with the first 24 shapes and nothing else. (Each look is a run of its own, with nothing worked out yet.)
+test('the library is worked out file by file: a tab, a shape and the search each take what they need', () => {
+  const run = (script) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: fileURLToPath(root), encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const out = run(`
+    import { SHAPE_BY_ID, shapeById, shapesIn, tabReady, openFiles, SHAPE_TOTAL, CATEGORIES, shapePoints, defaultParams } from './js/shapes.js';
+    const out = { start: openFiles(), total: SHAPE_TOTAL, tabs: CATEGORIES.map((c) => [c.id, c.name, c.size]) };
+    out.first = [SHAPE_BY_ID.heart.name, shapePoints('circle', 40, defaultParams('circle')).length, openFiles().length];
+    out.numbered = [SHAPE_BY_ID['goblet-12'].name, openFiles()];
+    out.loot = [tabReady('loot'), shapesIn('loot').length, tabReady('loot'), tabReady('gear'), openFiles().length];
+    out.framed = [shapeById('cat-in-a-circle').name, openFiles().includes('FRAMED_SHAPES'), openFiles().includes('MONSTER_SHAPES')];
+    out.none = [SHAPE_BY_ID.nothing === undefined, SHAPE_BY_ID.constructor === undefined, SHAPE_BY_ID[''] === undefined, 'heart' in SHAPE_BY_ID, 'nothing' in SHAPE_BY_ID, shapeById(7) === undefined];
+    console.log(JSON.stringify(out));`);
+  assert.deepEqual(out.start, ['FIRST_SHAPES'], 'only the first 24 shapes are there when the page starts');
+  assert.equal(out.total, SHAPES.length);
+  assert.deepEqual(out.tabs, CATEGORIES.map((c) => [c.id, c.name, shapesIn(c.id).length]), 'every tab says how many shapes it has before any is worked out');
+  assert.deepEqual(out.first, ['Heart', 40, 1], 'the first shapes need no file');
+  assert.equal(out.numbered[0], 'Goblet 12');
+  assert.deepEqual(out.numbered[1].sort(), ['FIRST_SHAPES', 'LOOT_SHAPES'], 'a numbered shape says by its id which file it is in');
+  assert.deepEqual(out.loot, [false, 5000, true, false, 2], 'a tab takes the files that have its shapes');
+  assert.deepEqual(out.framed, ['Cat in a circle', true, false], 'a framed shape takes all that is drawn, and nothing that is made by rule');
+  assert.deepEqual(out.none, [true, true, true, true, false, true], 'what is no shape is not found, whatever it is called');
+  // a shape that is drawn is found by going through the drawn files, as far as it takes
+  const drawn = run(`
+    import { SHAPE_BY_ID, openFiles } from './js/shapes.js';
+    console.log(JSON.stringify([SHAPE_BY_ID.rectangle.name, openFiles().length, SHAPE_BY_ID['word-welcome'].name, openFiles().includes('LOOT_SHAPES'), openFiles().includes('FRAMED_SHAPES')]));`);
+  assert.deepEqual(drawn, ['Rectangle', 2, 'The word WELCOME', false, false]);
+
+  // The list of the files says which tabs the shapes of a file stand in, and how the ids of a file look.
+  const files = libraryFiles();
+  assert.equal(files.reduce((n, f) => n + f.shapes.length, 0), SHAPES.length);
+  for (const f of files) {
+    assert.deepEqual([...new Set(f.shapes.map((s) => s.cat))].sort(), f.tabs.slice().sort(), `${f.list}: the tabs its shapes stand in`);
+    for (const s of f.shapes) {
+      const mine = files.filter((other) => other.ids && other.ids.test(s.id));
+      assert.deepEqual(mine, f.ids ? [f] : [], `${s.id} of ${f.list}: its id fits ${mine.map((x) => x.list).join(', ') || 'no file with numbered or framed ids'}`);
+    }
+  }
+  assert.equal(Object.keys(SHAPE_BY_ID).length, SHAPES.length);
+  assert.equal(SHAPE_TOTAL, SHAPES.length);
+  for (const s of [SHAPES[0], SHAPES[4321], SHAPES[SHAPES.length - 1]]) assert.equal(SHAPE_BY_ID[s.id], s);
+  assert.equal(shapeById('3d-sword-77').name, '3D sword 77');
+  assert.equal(tabReady('basic'), true);
 });
 
 test('a long word under a picture has a place to break', () => {
@@ -955,8 +1040,8 @@ test('every texture and every shape exports correctly', () => {
   });
   // (a few hundred shapes at a time: all 53190 in one scene are more than five million particles to hold at once)
   const textures = new Set();
-  for (let from = 0; from < SHAPES.length; from += 400) {
-    const objects = SHAPES.slice(from, from + 400).map((s, k) => object(s, from + k));
+  for (let from = 0; from < MY_SHAPES.length; from += 400) {
+    const objects = MY_SHAPES.slice(from, from + 400).map((s, k) => object(s, from + k));
     if (!from) for (const t of TEXTURES) objects.push(createObject('point', { texture: t, pos: [TEXTURES.indexOf(t), 9, 0] }));
     const { calls } = verifyExport(objects);
     for (const c of calls) textures.add(c.texture);

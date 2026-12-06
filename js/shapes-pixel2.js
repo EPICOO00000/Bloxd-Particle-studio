@@ -2,7 +2,16 @@
 // the arcade letters, and 160 more little pictures. The pictures are written
 // the same way as in shapes-pixel.js: row by row, "#" is a dot.
 
-import { sprite, half, PIXEL_LETTERS, PIXEL_NUMBERS } from './shapes-pixel.js';
+import { unpack as pixelFile } from './shapes-pixel.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { sprite, half, PIXEL_LETTERS, PIXEL_NUMBERS } = pixelFile();
 
 // ---------------------------------------------------------------- small letters
 //
@@ -78,7 +87,7 @@ const WORDS = [
 ];
 
 /** The words that are pixel words here: shapes-pixel3.js has many more, and leaves these out. */
-export const PIXEL_WORD_TEXTS = WORDS.map(([word]) => word);
+const PIXEL_WORD_TEXTS = WORDS.map(([word]) => word);
 
 const words = WORDS.map(([word, more]) => sprite('Pixel words', `word-${word.toLowerCase()}`, `Pixel word ${word}`, written(word), `text writing font arcade ${more}`, word));
 
@@ -159,7 +168,7 @@ const CREATURES = [
   ['germ', 'Pixel germ', '#...#...#/.#..#..#./..#####../..#####../#########/..#####../..#####../.#..#..#./#...#...#', 'virus microbe sick'],
 ];
 
-export const FACES = [
+const FACES = [
   ['sleepy', 'Pixel sleepy face', half('...###/.#####/######/######/##...#/######/######/#####./######/.#####/...###'), 'tired asleep eyes closed'],
   ['crying', 'Pixel crying face', half('...###/.#####/######/###.##/###.##/###.##/###.##/####../###.##/.#####/...###'), 'tears sad sob'],
   ['neutral', 'Pixel straight face', half('...###/.#####/######/###.##/###.##/######/######/###.../######/.#####/...###'), 'neutral meh blank'],
@@ -258,7 +267,7 @@ const THINGS = [
 
 const set = (sub, list) => list.map(([id, name, text, tags]) => sprite(sub, id, name, text, tags));
 
-export const PIXEL2_SHAPES = [
+const PIXEL2_SHAPES = [
   ...smallLetters,
   ...moreSigns,
   ...words,
@@ -268,3 +277,6 @@ export const PIXEL2_SHAPES = [
   ...set('Nature and food', NATURE),
   ...set('Signs and things', THINGS),
 ];
+
+return { FACES, PIXEL2_SHAPES, PIXEL_WORD_TEXTS };
+});

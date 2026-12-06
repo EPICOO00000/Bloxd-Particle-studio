@@ -4,7 +4,16 @@
 // from a small table, so a new word is one more entry in WORDS.
 
 import { drawnShape, parsePath, placeDrawing, joinDrawings, RAD, fix } from './shape-kit.js';
-import { LETTERS, DIGITS } from './shapes-text.js';
+import { unpack as textFile } from './shapes-text.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { LETTERS, DIGITS } = textFile();
 
 const extent = (drawing) => {
   let x0 = Infinity;
@@ -24,7 +33,7 @@ const GAP = 1.9; // between two letters, where a capital is 10 high
 const plain = (ch) => (ch === 'I' ? 'M0,0 L0,10' : LETTERS[ch] || DIGITS[ch]);
 
 /** A word as one drawing. `glyphOf` gives the drawing of a sign; left out, the word is in capital letters and numbers. */
-export function wordDrawing(word, glyphOf = plain) {
+function wordDrawing(word, glyphOf = plain) {
   let x = 0;
   const parts = [];
   for (const ch of word) {
@@ -65,7 +74,7 @@ const WORDS = [
 ];
 
 /** The words that are shapes here, as they are written: shapes-vocab.js has many more, and leaves these out. */
-export const WORD_TEXTS = WORDS.map(([word]) => word);
+const WORD_TEXTS = WORDS.map(([word]) => word);
 
 const words = WORDS.map(([word, more]) => drawnShape({
   id: `word-${word.toLowerCase()}`, name: `The word ${word}`, cat: 'words', sub: 'Game words', label: word,
@@ -82,7 +91,7 @@ const THICK = 0.9;
 const CELL = 0.3;
 
 /** The line around a thick version of a drawing. `d` is the text of a drawing, or a drawing. */
-export function outline(d) {
+function outline(d) {
   const strokes = [];
   for (const poly of (typeof d === 'string' ? parsePath(d) : d).polys) {
     for (let i = 1; i < poly.length; i++) strokes.push([poly[i - 1][0], poly[i - 1][1], poly[i][0], poly[i][1]]);
@@ -466,4 +475,7 @@ const typed = TYPED.map(([id, name, sign, d, more]) => drawnShape({
   id: `typed-${id}`, name, cat: 'faces', sub: 'Text faces', label: sign, tags: `${sign} emoticon keyboard chat ${more}`, draw: d,
 }));
 
-export const WORD_SHAPES = [...words, ...outlines, ...morseShapes, ...brailleShapes, ...flagShapes, ...typed, ...pigpenShapes, ...oghamShapes];
+const WORD_SHAPES = [...words, ...outlines, ...morseShapes, ...brailleShapes, ...flagShapes, ...typed, ...pigpenShapes, ...oghamShapes];
+
+return { WORD_SHAPES, WORD_TEXTS, outline, wordDrawing };
+});

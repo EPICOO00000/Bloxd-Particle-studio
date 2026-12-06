@@ -237,8 +237,82 @@ function crowdedOne(pts, gone, i, j) {
  * Takes particles out of pairs that sit closer than `reach` times the usual
  * gap, tightest pair first, at most `most` of them. The first `fixed` points
  * (the corners of the shape) always stay.
+ *
+ * The points are gone through in the order of their x: two that are near one
+ * another are near in that row too, so for most pairs one look at the x says
+ * that they are too far apart. That gives what working out every pair gives,
+ * to the last digit, in a fraction of the time (600 particles are 180,000
+ * pairs).
  */
 function thin(pts, fixed, reach, most = Infinity) {
+  const m = pts.length;
+  const order = new Array(m);
+  let sound = true; // every number is one: else the pairs are gone through one by one (thinPlain)
+  for (let i = 0; i < m; i++) {
+    order[i] = i;
+    const p = pts[i];
+    if (!(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]))) sound = false;
+  }
+  if (!sound) return thinPlain(pts, fixed, reach, most);
+  order.sort((a, b) => pts[a][0] - pts[b][0] || a - b);
+  const xs = new Float64Array(m);
+  const ys = new Float64Array(m);
+  const zs = new Float64Array(m);
+  for (let k = 0; k < m; k++) {
+    const p = pts[order[k]];
+    xs[k] = p[0];
+    ys[k] = p[1];
+    zs[k] = p[2];
+  }
+  // how near the nearest other point is (squared), for every point: to both sides, as far as the x allows
+  const nearest = new Float64Array(m);
+  for (let a = 0; a < m; a++) {
+    const x = xs[a];
+    const y = ys[a];
+    const z = zs[a];
+    let best = Infinity;
+    for (let b = a + 1; b < m; b++) {
+      const dx = xs[b] - x;
+      if (dx * dx >= best) break;
+      const dy = ys[b] - y;
+      const dz = zs[b] - z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d < best) best = d;
+    }
+    for (let b = a - 1; b >= 0; b--) {
+      const dx = xs[b] - x;
+      if (dx * dx >= best) break;
+      const dy = ys[b] - y;
+      const dz = zs[b] - z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d < best) best = d;
+    }
+    nearest[a] = best;
+  }
+  const limit = reach * reach * Float64Array.from(nearest).sort()[m >> 1]; // squared, like the gaps
+  const pairs = [];
+  for (let a = 0; a < m; a++) {
+    if (nearest[a] >= limit) continue;
+    const x = xs[a];
+    const y = ys[a];
+    const z = zs[a];
+    for (let b = a + 1; b < m; b++) {
+      const dx = xs[b] - x;
+      if (dx * dx >= limit) break;
+      const dy = ys[b] - y;
+      const dz = zs[b] - z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d >= limit) continue;
+      const i = Math.min(order[a], order[b]);
+      const j = Math.max(order[a], order[b]);
+      if (j >= fixed) pairs.push([d, i, j]); // (j < fixed would be two corners)
+    }
+  }
+  return thinned(pts, fixed, pairs, most);
+}
+
+/** The same with every pair worked out: for points with something that is not a number in them. */
+function thinPlain(pts, fixed, reach, most) {
   const m = pts.length;
   const gap2 = (i, j) => {
     const dx = pts[i][0] - pts[j][0];
@@ -263,9 +337,14 @@ function thin(pts, fixed, reach, most = Infinity) {
       if (d < limit) pairs.push([d, i, j]);
     }
   }
+  return thinned(pts, fixed, pairs, most);
+}
+
+/** Of the pairs that are too close ([gap, i, j]), the tightest first: one of each goes, at most `most` in all. */
+function thinned(pts, fixed, pairs, most) {
   if (!pairs.length) return pts;
   pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  const gone = new Uint8Array(m);
+  const gone = new Uint8Array(pts.length);
   let left = most;
   for (const [, i, j] of pairs) {
     if (left <= 0) break;
@@ -1003,3 +1082,21 @@ export function drawnShape({
   Object.defineProperty(shape, 'drawing', { value: () => fitted((params || []).map((p) => p.default)) });
   return shape;
 }
+
+/**
+ * `make()` the first time it is asked for, and what that gave ever after. The
+ * files of the library are wrapped in it: a file is worked out when one of its
+ * shapes is needed, not when the page starts.
+ */
+export const whenAsked = (make) => {
+  let state = 0; // 0: not asked yet, 1: being worked out, 2: there
+  let value;
+  return () => {
+    if (state === 1) throw new Error('whenAsked(): asked for while it is being worked out (two files that need each other)');
+    if (!state) {
+      state = 1;
+      try { value = make(); state = 2; } catch (e) { state = 0; throw e; }
+    }
+    return value;
+  };
+};

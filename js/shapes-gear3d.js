@@ -5,7 +5,16 @@
 import { mapNet } from './shape-kit.js';
 import { turned, thick, plate, lines, moved, solidFamily } from './shape-build.js';
 import { edgeOf as edge, path, closed, oval, bow, dot, box, polar, star, heart, diamond, ball, zigzag, wavy, roundedBox, ringOf, sparkle } from './shape-mix.js';
-import { specks, ringOn, vessel, between, onFront, crossed, CUTS } from './shapes-loot3d.js';
+import { unpack as loot3dFile } from './shapes-loot3d.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { specks, ringOn, vessel, between, onFront, crossed, CUTS } = loot3dFile();
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 const SQUARE = { sides: 4, first: 45, round: false };
@@ -293,7 +302,7 @@ const shields = solidFamily({
 
 const ROUND4 = ['round', 4, 0, true];
 // [search words, profile from the rim to the top]: every one has a ring at the brow, the height 0
-export const DOMES = [
+const DOMES = [
   ['round cap', 'M4,0 C4,3.4 2.4,5 0,5 D4,0'],
   ['norman helm', 'M4,0 C4,2 2,5 0,6.6 D4,0'],
   ['great helm bucket', 'M4,-4 L4,3.6 L3,4.6 L0,4.6 D4,-4 D4,0 D4,3.6 D3,4.6'],
@@ -500,7 +509,7 @@ const staffs = solidFamily({
 
 const SIX_SIDED = ['six sided', 6, 0, false];
 // [search words, profile of the glass, how it is cut]
-export const GLASSES = [
+const GLASSES = [
   ['square lantern', 'M2.6,-3.4 L2.6,2.6 D2.6,-3.4 D2.6,2.6', CUTS[1]],
   ['tapered lantern', 'M2,-3.4 L3,2.6 D2,-3.4 D3,2.6', CUTS[1]],
   ['six sided lantern', 'M2.5,-3.4 L2.5,2.6 D2.5,-3.4 D2.5,2.6', SIX_SIDED],
@@ -515,7 +524,7 @@ export const GLASSES = [
 ];
 
 // (how wide the glass is at the top) => profile, from the height 2.6 up
-export const LANTERN_ROOFS = [
+const LANTERN_ROOFS = [
   ['pyramid roof', (r) => `M${r},2.6 L${r + 0.9},2.6 L0,5.4 D${r + 0.9},2.6`],
   ['domed roof', (r) => `M${r},2.6 C${r},4.4 ${r / 2},5 0,5`],
   ['flat roof', (r) => `M${r},2.6 L${r},3.4 L0,3.4 L0,4.8 D${r},3.4`],
@@ -571,7 +580,7 @@ const lanterns = solidFamily({
 
 const BALL = ['round', 4, 0, true]; // a ball: two circles through its top, and one around its middle
 // [search words, profile, how it is cut, nets of its own]
-export const BOMB_BODIES = [
+const BOMB_BODIES = [
   ['round bomb', ringOn('M0,-4 C5.4,-4 5.4,4 0,4', 0), BALL],
   ['egg bomb', ringOn('M0,-4.6 C5.2,-4.6 4,2 0,4', -1.8), BALL],
   ['squat bomb', ringOn('M0,-3 C6.4,-3 6.4,3.4 0,3.4', 0.2), BALL],
@@ -600,7 +609,7 @@ const FUSES = [
 ];
 
 // drawings for the front of the body, around (0, 0)
-export const BOMB_MARKS = [
+const BOMB_MARKS = [
   ['', ''],
   ['skull', `${oval(-1, 0.5, 0.75, 0.75)} ${oval(1, 0.5, 0.75, 0.75)} ${path([-0.9, -1.3], [0.9, -1.3])}`],
   ['cross', `${path([-1.5, -1.5], [1.5, 1.5])} ${path([-1.5, 1.5], [1.5, -1.5])}`],
@@ -640,7 +649,7 @@ const bombs = solidFamily({
 // The crown stands on the height 0, where the brim begins.
 
 // [search words, profile from the brim to the top]
-export const HAT_CROWNS = [
+const HAT_CROWNS = [
   ['wizard hat', 'M3,0 L0,9'],
   ['witch hat', 'M3,0 C1.6,2.6 0.8,5 0,9.4'],
   ['top hat', 'M2.8,0 L2.8,5 L0,5 D2.8,5'],
@@ -702,5 +711,8 @@ const hats = solidFamily({
   }),
 });
 
-export const GEAR3D_SHAPES = [...swords, ...axes, ...hammers, ...shields, ...helmets, ...keys, ...staffs, ...lanterns, ...bombs, ...hats];
-export const GEAR3D_HEADINGS = ['3D swords', '3D axes', '3D hammers', '3D shields', '3D helmets', '3D keys', '3D staffs', '3D lanterns', '3D bombs', '3D hats'];
+const GEAR3D_SHAPES = [...swords, ...axes, ...hammers, ...shields, ...helmets, ...keys, ...staffs, ...lanterns, ...bombs, ...hats];
+const GEAR3D_HEADINGS = ['3D swords', '3D axes', '3D hammers', '3D shields', '3D helmets', '3D keys', '3D staffs', '3D lanterns', '3D bombs', '3D hats'];
+
+return { BOMB_BODIES, BOMB_MARKS, DOMES, GEAR3D_HEADINGS, GEAR3D_SHAPES, GLASSES, HAT_CROWNS, LANTERN_ROOFS };
+});

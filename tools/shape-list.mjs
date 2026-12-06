@@ -5,8 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SHAPES, CATEGORIES } from '../js/shapes.js';
+import { allShapes, CATEGORIES } from '../js/shapes.js';
 
+const SHAPES = allShapes();
 const inTab = (tab) => SHAPES.filter((s) => s.cat === tab.id);
 const names = (list) => list.map((s) => s.name).join(', ');
 

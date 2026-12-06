@@ -6,11 +6,18 @@
 //
 // "How many" works in steps: every dot is one particle, or a block of 2 x 2 or
 // 3 x 3 of them, whichever fits the number asked for.
+import { whenAsked } from './shape-kit.js';
 
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 /** The whole picture from its left half; the last column of the half is the middle and is not repeated. */
-export const half = (text) => text.split('/').map((row) => row + [...row.slice(0, -1)].reverse().join('')).join('/');
+const half = (text) => text.split('/').map((row) => row + [...row.slice(0, -1)].reverse().join('')).join('/');
 
-export function sprite(sub, id, name, text, tags, label) {
+function sprite(sub, id, name, text, tags, label) {
   const rows = text.split('/');
   const high = rows.length;
   const wide = Math.max(...rows.map((row) => row.length));
@@ -63,7 +70,7 @@ const ITEMS = [
   ['bone', 'Pixel bone', '.##.......##./####.....####/.###########./####.....####/.##.......##.', 'dog skeleton'],
 ];
 
-export const CREATURES = [
+const CREATURES = [
   ['smiley', 'Pixel smiley', half('...###/.#####/######/###.##/###.##/######/##.###/###.../######/.#####/...###'), 'happy face smile'],
   ['skull', 'Pixel skull', half('..####/.#####/######/##..##/##..##/#####./.#####/..#.#./..####'), 'death danger pirate'],
   ['ghost', 'Pixel ghost', half('...###/.#####/######/##..##/##..##/######/######/######/######/##.##./#...#.'), 'halloween spooky'],
@@ -182,7 +189,7 @@ const MORE_CREATURES = [
   ['muncher', 'Pixel muncher', '...#####../.#########/.###.#####/#########./#######.../#####...../#######.../#########./.#########/.#########/...#####..', 'chomp eat arcade maze'],
 ];
 
-export const FACES = [
+const FACES = [
   ['sad', 'Pixel sad face', '...#####.../.#########./###########/###.###.###/###.###.###/###########/###.....###/##.#####.##/###########/.#########./...#####...', 'unhappy frown emote'],
   ['wink', 'Pixel wink', '...#####.../.#########./###########/###.#######/###.##...##/###########/##.#####.##/###.....###/###########/.#########./...#####...', 'face joke emote'],
   ['surprised', 'Pixel surprised face', '...#####.../.#########./###########/###.###.###/###.###.###/###########/####...####/####...####/###########/.#########./...#####...', 'shock wow emote'],
@@ -255,7 +262,7 @@ const MORE_SIGNS = [
 
 // The letters and numbers of an arcade machine: 7 dots wide and 7 high, the
 // upright strokes two dots thick. [id, name, picture, search words, sign]
-export const PIXEL_LETTERS = [
+const PIXEL_LETTERS = [
   ['letter-a', 'Pixel letter A', '..###../.##.##./##...##/##...##/#######/##...##/##...##', 'font text arcade', 'A'],
   ['letter-b', 'Pixel letter B', '######./##...##/##...##/######./##...##/##...##/######.', 'font text arcade', 'B'],
   ['letter-c', 'Pixel letter C', '..####./.##..##/##...../##...../##...../.##..##/..####.', 'font text arcade', 'C'],
@@ -284,7 +291,7 @@ export const PIXEL_LETTERS = [
   ['letter-z', 'Pixel letter Z', '#######/....###/...###./..###../.###.../###..../#######', 'font text arcade', 'Z'],
 ];
 
-export const PIXEL_NUMBERS = [
+const PIXEL_NUMBERS = [
   ['digit-0', 'Pixel number 0', '..###../.#..##./##...##/##...##/##...##/.##..#./..###..', 'font text arcade', '0'],
   ['digit-1', 'Pixel number 1', '...##../..###../...##../...##../...##../...##../.######', 'font text arcade', '1'],
   ['digit-2', 'Pixel number 2', '.#####./##...##/....###/..####./.####../###..../#######', 'font text arcade', '2'],
@@ -308,7 +315,7 @@ export const PIXEL_NUMBERS = [
 
 const set = (sub, list) => list.map(([id, name, text, tags, label]) => sprite(sub, id, name, text, tags, label));
 
-export const PIXEL_SHAPES = [
+const PIXEL_SHAPES = [
   ...set('Game items', ITEMS),
   ...set('Creatures', CREATURES),
   ...set('Nature and food', NATURE),
@@ -321,3 +328,6 @@ export const PIXEL_SHAPES = [
   ...set('Pixel letters', PIXEL_LETTERS),
   ...set('Pixel numbers', PIXEL_NUMBERS),
 ];
+
+return { CREATURES, FACES, PIXEL_LETTERS, PIXEL_NUMBERS, PIXEL_SHAPES, half, sprite };
+});

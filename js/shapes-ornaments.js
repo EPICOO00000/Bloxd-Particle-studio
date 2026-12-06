@@ -5,7 +5,16 @@
 // ring, a division) is one entry in its table and gives a whole row of shapes.
 
 import { drawnShape, parsePath, placeDrawing, joinDrawings, spin, around, fix, RAD, spreadPoints, drawingNet, apportion } from './shape-kit.js';
-import { minis } from './shapes-combos.js';
+import { unpack as combosFile } from './shapes-combos.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { minis } = combosFile();
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const polygon = (k, r, first = 90) => `M${Array.from({ length: k }, (_, i) => around(0, 0, r, first + (360 * i) / k)).join(' L')} Z`;
@@ -332,4 +341,7 @@ const magicCircles = CIRCLES.flatMap(([id, word, lines, size, more]) => CENTRES.
   return shape;
 }));
 
-export const ORNAMENT_SHAPES = [...snowflakes, ...flowers, ...doubleFlowers, ...suns, ...mandalas, ...shields, ...frames, ...magicCircles];
+const ORNAMENT_SHAPES = [...snowflakes, ...flowers, ...doubleFlowers, ...suns, ...mandalas, ...shields, ...frames, ...magicCircles];
+
+return { ORNAMENT_SHAPES };
+});

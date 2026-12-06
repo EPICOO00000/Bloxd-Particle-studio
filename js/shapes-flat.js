@@ -6,6 +6,14 @@ import {
   TAU, RAD, P, apportion, curve, flatRing, memo, makeNet, wireNet, netPoints, spreadPoints, pathPoints,
   fillPoints, drawnShape, arcPoly, parsePath, fitDrawing, fitBox, dice,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const flat = (pts) => pts.map(([x, y]) => [x, y, 0]);
@@ -441,7 +449,7 @@ const pattern = (sub, id, name, draw, extra = {}) => drawnShape({ id, name, cat:
 const picture = (polys) => ({ polys, dots: [] });
 
 /** A straight line through the -1..1 square: `offset` from the middle, turned by `angle` degrees. */
-export function across(offset, angle) {
+function across(offset, angle) {
   const dx = Math.cos(angle * RAD);
   const dy = Math.sin(angle * RAD);
   const ox = -dy * offset;
@@ -949,7 +957,7 @@ const tag = (cat, sub, list) => list.map((s) => {
   return s;
 });
 
-export const FLAT_SHAPES = [
+const FLAT_SHAPES = [
   ...tag('basic', 'More outlines', OUTLINES),
   ...tag('basic', 'Shapes in shapes', NESTED),
   ...tag('basic', 'More filled shapes', FILLED),
@@ -958,3 +966,6 @@ export const FLAT_SHAPES = [
   ...tag('patterns', 'Borders', BORDERS),
   ...tag('patterns', 'Fractals', FRACTALS),
 ];
+
+return { FLAT_SHAPES, across };
+});

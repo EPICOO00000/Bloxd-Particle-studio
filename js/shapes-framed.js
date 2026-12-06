@@ -20,7 +20,16 @@
 // or a sign: those are for the pictures listed in ONLY).
 
 import { parsePath, fitDrawing, drawingNet, spreadPoints, apportion, around, RAD } from './shape-kit.js';
-import { minis, pictureOf } from './shapes-combos.js';
+import { unpack as combosFile } from './shapes-combos.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { minis, pictureOf } = combosFile();
 
 // ---------------------------------------------------------------- the pictures
 
@@ -370,14 +379,14 @@ function composed(base, measure, [part, how, heading, words], cat, parts, room, 
 }
 
 /** The headings of the two tabs. */
-export const FRAMED_HEADINGS = FRAMES.map((frame) => frame[2]);
-export const AROUND_HEADINGS = AROUND.map((kind) => kind[2]);
+const FRAMED_HEADINGS = FRAMES.map((frame) => frame[2]);
+const AROUND_HEADINGS = AROUND.map((kind) => kind[2]);
 
 /**
  * The framed and the decorated pictures. `all` is the library so far, every picture in the tab and under the
  * heading where it is shown.
  */
-export function framedShapes(all) {
+function framedShapes(all) {
   const pictures = FROM.flatMap(([cat, subs]) => subs.flatMap((sub) => all.filter((s) => s.cat === cat && s.sub === sub && s.group === 'flat' && typeof s.drawing === 'function')))
     .map((base) => [base, lazy(() => measured(base))]);
   const out = [];
@@ -411,3 +420,6 @@ export function framedShapes(all) {
   }
   return out;
 }
+
+return { AROUND_HEADINGS, FRAMED_HEADINGS, framedShapes };
+});

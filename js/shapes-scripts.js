@@ -8,7 +8,16 @@
 // ends on another one ends exactly on it, or stays well clear of it.
 
 import { parsePath, placeDrawing, joinDrawings } from './shape-kit.js';
-import { LETTERS, SMALL, DIGITS, MARKS, text, DROP, RISE } from './shapes-text.js';
+import { unpack as textFile } from './shapes-text.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { LETTERS, SMALL, DIGITS, MARKS, text, DROP, RISE } = textFile();
 
 const tidy = (v) => Number(v.toFixed(3));
 
@@ -385,7 +394,7 @@ const HEBREW = [
 
 const letter = (id, name, sign, d, extra) => text(id, name, 'letters', sign, d, extra);
 
-export const SCRIPT_SHAPES = [
+const SCRIPT_SHAPES = [
   ...GREEK_SMALL.map(([id, name, sign, d]) => letter(`greek-${id}`, name, sign, d, { sub: 'Greek letters', tags: `${sign} greek letter`, drop: DROP })),
   ...GREEK_CAPITALS.map(([id, sign, latin]) => letter(`greek-cap-${id}`, `Capital ${id}`, sign, LETTERS[latin], {
     sub: 'Greek letters', tags: `${sign} greek letter`,
@@ -416,3 +425,6 @@ export const SCRIPT_SHAPES = [
     sub: 'Hebrew letters', tags: `${sign} alefbet`, ...needs,
   })),
 ];
+
+return { SCRIPT_SHAPES };
+});
