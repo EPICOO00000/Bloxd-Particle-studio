@@ -7,21 +7,29 @@
 import { RAD, makeNet, joinNets } from './shape-kit.js';
 import { turned, thick, plate, lines, moved, solidFamily } from './shape-build.js';
 import { edgeOf as edge, path, closed, oval, bow, dot, box, polar, star, heart, diamond, ball, zigzag, wavy, roundedBox, ringOf } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 /** Lone particles. */
-export const specks = (...points) => makeNet(points, []);
+const specks = (...points) => makeNet(points, []);
 /** The text of a profile, and a ring where it is so high. */
-export const ringOn = (d, ...heights) => `${d} ${heights.map((y) => dot(...edge(d).right(y))).join(' ')}`;
+const ringOn = (d, ...heights) => `${d} ${heights.map((y) => dot(...edge(d).right(y))).join(' ')}`;
 
 // How a turned thing is cut across: [search words, how many times its profile is drawn, where the first one stands, round or with corners]
-export const CUTS = [['round', 3, 270, true], ['square', 4, 45, false]];
+const CUTS = [['round', 3, 270, true], ['square', 4, 45, false]];
 const part = (p) => (typeof p === 'string' ? { d: p } : p || {});
 /**
  * A turned thing from its parts. A part is the text of a profile, or
  * { d: profile, side: what stands on its right (a handle), both: on its right and on its left, nets: other nets }.
  */
-export function vessel([, sides, first, round], ...parts) {
+function vessel([, sides, first, round], ...parts) {
   const all = parts.map(part);
   const text = (key) => all.map((p) => p[key]).filter(Boolean).join(' ');
   const reach = round ? 1 : Math.cos(Math.PI / sides); // how far its faces are from the axis, as a part of how far its corners are
@@ -34,13 +42,13 @@ export function vessel([, sides, first, round], ...parts) {
   ];
 }
 /** Points half way between the profiles of a turned thing, `r` from the axis (on its faces, when it has corners). */
-export const between = ([, sides, first, round], r, y) => Array.from({ length: sides }, (_, i) => {
+const between = ([, sides, first, round], r, y) => Array.from({ length: sides }, (_, i) => {
   const a = (first + (i + 0.5) * (360 / sides)) * RAD;
   const far = round ? r : r * Math.cos(Math.PI / sides);
   return [far * Math.cos(a), y, far * Math.sin(a)];
 });
 /** Where a drawing goes that is put on the front of a turned thing, `r` from the axis. */
-export const onFront = ([, sides, , round], r) => (round
+const onFront = ([, sides, , round], r) => (round
   ? (x, y) => [r * Math.sin(x / r), y, r * Math.cos(x / r)]
   : (x, y) => [x, y, r * Math.cos(Math.PI / sides)]);
 /** Three legs. */
@@ -116,7 +124,7 @@ const potions = solidFamily({
 // A foot from the height -5 to -3.6, a stem up to 0 and a cup above it; the stem is 0.6 from the axis at both ends.
 
 // [search words, profile from the stem to the rim, the rim]
-export const CUPS = [
+const CUPS = [
   ['chalice', 'M0.6,0 C3,0 3.4,2 3.4,4.6', [3.4, 4.6]],
   ['cone cup', 'M0.6,0 L3.6,4.6', [3.6, 4.6]],
   ['tumbler', 'M0.6,0 L3,0 L3,4.6', [3, 4.6]],
@@ -130,7 +138,7 @@ export const CUPS = [
   ['waisted cup', 'M0.6,0 C3.8,0 3.6,2 2.4,2.4 C3.8,2.8 3.6,4.2 3.2,4.6', [3.2, 4.6]],
 ];
 
-export const STEMS = [
+const STEMS = [
   ['', 'M0.6,-3.6 L0.6,0'],
   ['knob', ringOn('M0.6,-3.6 L0.6,-2.8 C2.2,-2.8 2.2,-0.8 0.6,-0.8 L0.6,0', -1.8)],
   ['collar', 'M0.6,-3.6 L0.6,0 D2,-1.8'],
@@ -143,7 +151,7 @@ export const STEMS = [
 ];
 
 // [search words, profile up to the stem, a net of its own]
-export const GOBLET_FEET = [
+const GOBLET_FEET = [
   ['', 'M0,-5 L2.8,-5 L0.6,-3.6 D2.8,-5'],
   ['domed foot', 'M0,-5 L3,-5 C3,-3.8 1,-4.2 0.6,-3.6 D3,-5'],
   ['stepped foot', 'M0,-5 L3.2,-5 L3.2,-4.3 L1.8,-4.3 L0.6,-3.6 D3.2,-5'],
@@ -179,7 +187,7 @@ const goblets = solidFamily({
 //
 // The belly from the height -5 up to the shoulder (1.8 from the axis, at the height 3), a neck above it and what is on it.
 
-export const BELLIES = [
+const BELLIES = [
   ['round pot', 'M0,-5 L2,-5 C5.4,-3.6 5,1.6 1.8,3 D2,-5'],
   ['ball pot', 'M0,-5 L1.4,-5 C6.2,-4.6 6,2.6 1.8,3 D1.4,-5'],
   ['amphora', 'M0,-5 C1.2,-3 4.6,-1 4.4,0.6 C4.2,2 2.6,2.6 1.8,3'],
@@ -194,7 +202,7 @@ export const BELLIES = [
 ];
 
 // [search words, profile from the shoulder up, the mouth]
-export const NECKS = [
+const NECKS = [
   ['', 'M1.8,3 L1.8,4.2 D1.8,4.2', [1.8, 4.2]],
   ['flared neck', 'M1.8,3 C1.8,3.8 2.4,4.2 3.2,4.6 D3.2,4.6', [3.2, 4.6]],
   ['tall neck', 'M1.8,3 L1.8,6 D1.8,6', [1.8, 6]],
@@ -240,7 +248,7 @@ const pots = solidFamily({
 // Staves, what is on its side, hoops, what is on top, and how many staves show.
 // [search words, profile from the middle of the bottom to the top, its top]
 
-export const STAVES = [
+const STAVES = [
   ['', 'M0,-5 L3,-5 C4.6,-3 4.6,3 3,5', [3, 5]],
   ['tub', 'M0,-5 L3.6,-5 L3.6,5', [3.6, 5]],
   ['keg', 'M0,-5 L2.4,-5 C3.6,-3 3.6,3 2.4,5', [2.4, 5]],
@@ -255,7 +263,7 @@ export const STAVES = [
 ];
 
 // the hoops, as parts of the height from the middle to the top
-export const HOOPS = [['two hoops', [-0.5, 0.5]], ['one hoop', [0]], ['three hoops', [-0.56, 0, 0.56]], ['no hoops', []], ['end hoops', [-0.7, 0.7]], ['middle hoops', [-0.2, 0.2]], ['low hoops', [-0.56, 0]]];
+const HOOPS = [['two hoops', [-0.5, 0.5]], ['one hoop', [0]], ['three hoops', [-0.56, 0, 0.56]], ['no hoops', []], ['end hoops', [-0.7, 0.7]], ['middle hoops', [-0.2, 0.2]], ['low hoops', [-0.56, 0]]];
 
 // (outline of the staves, its top) => part
 const BARREL_TOPS = [
@@ -312,7 +320,7 @@ const LIDS = [
 ];
 
 // On the front, below the lid: drawn around (0, -0.7), not higher than 0.2.
-export const LOCKS = [
+const LOCKS = [
   ['padlock', `${box(-0.9, -1.9, 0.9, -0.6)} ${bow([-0.6, -0.6], [0.6, -0.6], 1.1)}`],
   ['keyhole', `${oval(0, -0.8, 1.1, 1.1)} ${path([0, -0.4], [0, -1.3])}`],
   ['latch bar', box(-1.4, -1.3, 1.4, -0.2)],
@@ -497,7 +505,7 @@ const crowns = solidFamily({
 // A foot from the height -6 to -4.4, a body up to 2, a neck up to 3 and a head.
 
 // [search words, profile from the neck up, a flat drawing that stands on it]
-export const PIECE_HEADS = [
+const PIECE_HEADS = [
   ['pawn ball', 'M0.8,3 E0,4.5 1.7 1.7 -62 90 D1.7,4.5'],
   ['bishop mitre', ringOn('M0.8,3 C3,3.6 1.6,5.6 0,7', 4.2)],
   ['king cross', ringOn('M0.8,3 C2.4,3.2 2.4,5 0,5.2 L0,7.6', 4.1), path([-1.1, 6.6], [1.1, 6.6])],
@@ -511,7 +519,7 @@ export const PIECE_HEADS = [
   ['star head', 'M0.8,3 L0,3.4', `${path([0, 3.4], [0, 4.6])} ${star(0, 5.6, 5, 2.2, 1)}`],
 ];
 
-export const PIECE_BODIES = [
+const PIECE_BODIES = [
   ['', 'M1.8,-4.4 L0.8,2'],
   ['waisted', 'M1.8,-4.4 C0.6,-3 0.6,0 0.8,2'],
   ['pear body', ringOn('M1.8,-4.4 C4,-3.6 3.2,0.6 0.8,2', -2)],
@@ -523,7 +531,7 @@ export const PIECE_BODIES = [
   ['bulb body', ringOn('M1.8,-4.4 C1.8,-2 3.6,-1.6 3,0.4 L0.8,2', -0.6)],
 ];
 
-export const PIECE_FEET = [
+const PIECE_FEET = [
   ['', 'M0,-6 L3.4,-6 L3.4,-5.2 L1.8,-4.4 D3.4,-6'],
   ['bell foot', 'M0,-6 L3.8,-6 C2.6,-5.6 2,-5 1.8,-4.4 D3.8,-6'],
   ['two step foot', 'M0,-6 L3.8,-6 L2.6,-5 L1.8,-4.4 D3.8,-6 D2.6,-5'],
@@ -533,7 +541,7 @@ export const PIECE_FEET = [
   ['ringed foot', 'M0,-6 L2.4,-6 L1.8,-4.4 D2.4,-6 D4,-6'],
 ];
 
-export const COLLARS = [
+const COLLARS = [
   ['', 'M0.8,2 L0.8,3'],
   ['collar', 'M0.8,2 L0.8,3 D2.2,2.5'],
   ['ruff', 'M0.8,2 L2.3,2 L0.8,3 D2.3,2'],
@@ -557,7 +565,7 @@ const pieces = solidFamily({
 const SIX = ['', 6, 30, true]; // six places around a cap, none on the three lines that draw it
 
 // [search words, profile from the stem out to the rim and up to the top, the rim]
-export const CAPS = [
+const CAPS = [
   ['', 'M1,0 L4.4,0 C4.4,3 2.4,4.4 0,4.4', [4.4, 0]],
   ['flat cap', 'M1,0 L4.6,0 C4.8,1.6 4,2.2 0,2.4', [4.6, 0]],
   ['pointed cap', 'M1,0 L4,0 L0,5.4', [4, 0]],
@@ -571,7 +579,7 @@ export const CAPS = [
   ['turban cap', 'M1,0 L3.6,0 C5.4,1.6 2,2.6 0.6,3.6 L0,5.2', [3.6, 0]],
 ];
 
-export const STALKS = [
+const STALKS = [
   ['', 'M0,-5 L1.2,-5 L1,0 D1.2,-5'],
   ['bulb stem', 'M0,-5 L1,-5 C3,-4.8 2.6,-2.6 1,-2 L1,0'],
   ['thick stem', 'M0,-5 L2.2,-5 L1,0 D2.2,-5'],
@@ -625,7 +633,7 @@ const mushrooms = solidFamily({
 
 // [search words, profile from the height 5 up, a net of its own, how it is turned]
 /** A flat drawing that stands twice, the second time turned a quarter around the upright axis: it has depth from every side. */
-export const crossed = (d) => joinNets(plate(d), plate(d, (x, y) => [0, y, x]));
+const crossed = (d) => joinNets(plate(d), plate(d, (x, y) => [0, y, x]));
 
 const STONES = [
   ['brilliant', 'M0,5 L2.6,6.6 L1.6,7.6 D2.6,6.6 D1.6,7.6', null, { sides: 6, round: false }],
@@ -689,5 +697,8 @@ const rings = solidFamily({
   }),
 });
 
-export const LOOT3D_SHAPES = [...potions, ...goblets, ...pots, ...barrels, ...chests, ...gems, ...crowns, ...pieces, ...mushrooms, ...rings];
-export const LOOT3D_HEADINGS = ['3D potions', '3D goblets', '3D pots', '3D barrels', '3D chests', '3D gems', '3D crowns', '3D game pieces', '3D mushrooms', '3D rings'];
+const LOOT3D_SHAPES = [...potions, ...goblets, ...pots, ...barrels, ...chests, ...gems, ...crowns, ...pieces, ...mushrooms, ...rings];
+const LOOT3D_HEADINGS = ['3D potions', '3D goblets', '3D pots', '3D barrels', '3D chests', '3D gems', '3D crowns', '3D game pieces', '3D mushrooms', '3D rings'];
+
+return { BELLIES, CAPS, COLLARS, CUPS, CUTS, GOBLET_FEET, HOOPS, LOCKS, LOOT3D_HEADINGS, LOOT3D_SHAPES, NECKS, PIECE_BODIES, PIECE_FEET, PIECE_HEADS, STALKS, STAVES, STEMS, between, crossed, onFront, ringOn, specks, vessel };
+});

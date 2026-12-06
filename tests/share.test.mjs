@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { createObject, createGroup, sanitizeScene, isGroup, DEFAULTS } from '../js/scene.js';
-import { SHAPES } from '../js/shapes.js';
+import { allShapes } from '../js/shapes.js';
 import { DEFORMERS, newDeformer, MAX_POINTS } from '../js/deform.js';
 import { formPoints } from '../js/forms.js';
 import { NODE_TYPES, NODE_EXAMPLES, exampleGraph, createNode, sanitizeGraph, sanitizeCode, outsOf } from '../js/nodes.js';
@@ -24,6 +24,7 @@ import {
   exportOptions, canDeflate,
 } from '../js/share.js';
 
+const SHAPES = allShapes(); // (this works out the whole library)
 const root = new URL('../', import.meta.url);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const key = (t, o = {}) => ({ t, pos: [0.5, 2, 0.5], rot: [0, 0, 0], scale: [1, 1, 1], ease: 'smooth', ...o });

@@ -9,6 +9,14 @@ import { spin, scallop } from './shape-kit.js';
 import {
   family, edgeOf as edge, mirrored, joined, at, path, closed, circle, oval, dot, bow, bowTo, polar, ringOf, star, diamond,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 const ray = (r, deg) => polar(0, 0, r, deg);
@@ -230,5 +238,8 @@ const mandalas = family({
   }),
 });
 
-export const MANDALA_SHAPES = [...snowflakes, ...flowers, ...mandalas];
-export const MANDALA_HEADINGS = ['Snow crystals', 'Flowers', 'Rosettes'];
+const MANDALA_SHAPES = [...snowflakes, ...flowers, ...mandalas];
+const MANDALA_HEADINGS = ['Snow crystals', 'Flowers', 'Rosettes'];
+
+return { MANDALA_HEADINGS, MANDALA_SHAPES };
+});

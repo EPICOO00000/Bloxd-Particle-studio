@@ -2,9 +2,20 @@
 // words in the arcade letters (one or two lines), the numbers from 10 to 99,
 // and faces made from a set of eyes and a set of mouths.
 
-import { sprite, PIXEL_LETTERS, PIXEL_NUMBERS, FACES as FACES_1, CREATURES } from './shapes-pixel.js';
-import { PIXEL_WORD_TEXTS, FACES as FACES_2 } from './shapes-pixel2.js';
-import { VOCAB_LISTS } from './shapes-vocab.js';
+import { unpack as pixelFile } from './shapes-pixel.js';
+import { unpack as pixel2File } from './shapes-pixel2.js';
+import { unpack as vocabFile } from './shapes-vocab.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { sprite, PIXEL_LETTERS, PIXEL_NUMBERS, FACES: FACES_1, CREATURES } = pixelFile();
+const { PIXEL_WORD_TEXTS, FACES: FACES_2 } = pixel2File();
+const { VOCAB_LISTS } = vocabFile();
 
 // ---------------------------------------------------------------- words
 
@@ -106,6 +117,7 @@ for (const [eyeId, eyeWord, eyeRows, eyeTags] of EYES) {
   }
 }
 
-export const PIXEL3_SHAPES = [...words, ...numbers, ...faces];
+const PIXEL3_SHAPES = [...words, ...numbers, ...faces];
 
-
+return { PIXEL3_SHAPES };
+});

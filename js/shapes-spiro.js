@@ -17,7 +17,16 @@
 // (the same wheels with the pen a little further out), only one is here.
 
 import { drawnShape } from './shape-kit.js';
-import { loop } from './shapes-curves.js';
+import { unpack as curvesFile } from './shapes-curves.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { loop } = curvesFile();
 
 const TAU = Math.PI * 2;
 
@@ -38,7 +47,7 @@ function spiro(inside, big, small, pen) {
 
 // [1 = the wheel rolls inside (0 = around), teeth of the big wheel, teeth of the small one, where the pen sits]
 // A spirograph keeps its number for ever: new ones go to the end of the list.
-export const WHEELS = [
+const WHEELS = [
   [1, 7, 1, 3], [0, 3, 2, 1.5], [1, 11, 1, 3], [0, 8, 1, 1.5], [1, 15, 1, 3], [0, 5, 2, 1.25], [1, 9, 1, 2.2], [1, 15, 2, 0.7], [1, 12, 1, 2.2], [0, 3, 2, 0.7],
   [0, 2, 1, 2.2], [0, 6, 1, 0.7], [0, 5, 1, 2.2], [0, 9, 2, 0.7], [0, 8, 1, 2.2], [0, 14, 3, 0.55], [0, 12, 1, 2.2], [0, 7, 2, 0.4], [0, 3, 1, 1.5], [1, 10, 1, 3],
   [0, 6, 1, 1.5], [1, 14, 1, 3], [0, 13, 1, 1.5], [1, 8, 1, 2.2], [1, 13, 2, 0.7], [1, 11, 1, 2.2], [0, 3, 1, 0.7], [1, 15, 1, 2.2], [0, 5, 3, 0.7], [0, 4, 1, 2.2],
@@ -50,9 +59,12 @@ export const WHEELS = [
 
 const PEN = [[0.5, 'round lobes'], [0.9, 'petals'], [1, 'cusps points'], [1.8, 'loops'], [9, 'big loops']];
 
-export const SPIRO_SHAPES = WHEELS.map(([inside, big, small, pen], i) => drawnShape({
+const SPIRO_SHAPES = WHEELS.map(([inside, big, small, pen], i) => drawnShape({
   id: `spirograph-${i + 1}`, name: `Spirograph ${i + 1}`, cat: 'curves', sub: 'Spirographs', spacing: 0.1,
   tags: `spiro wheel lace rosette loops ${inside ? 'hypotrochoid inside' : 'epitrochoid around'} ${big} ${small} ${PEN.find(([most]) => pen <= most)[1]} mathematics maths curve`,
   draw: () => spiro(inside === 1, big, small, pen),
 }));
-export const SPIRO_HEADINGS = ['Spirographs'];
+const SPIRO_HEADINGS = ['Spirographs'];
+
+return { SPIRO_HEADINGS, SPIRO_SHAPES, WHEELS };
+});

@@ -3,7 +3,16 @@
 // built from lines, and a few are flat drawings given thickness.
 
 import { TAU, RAD, lathe, ring, mix, pathPoints, arcPoly, ballPoints, blobPoints, sketch, smooth } from './shape-kit.js';
-import { wire, box, circle, cutLine, slab, tube, some, ringPt, X, Y, Z } from './shapes-space.js';
+import { unpack as spaceFile } from './shapes-space.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { wire, box, circle, cutLine, slab, tube, some, ringPt, X, Y, Z } = spaceFile();
 
 /** Part of a ball's outline as a profile for lathe: 0 degrees is its bottom, 180 its top. */
 const ballArc = (cy, r, a0, a1, steps = 14) => Array.from({ length: steps + 1 }, (_, i) => {
@@ -269,4 +278,7 @@ const LIVING = [
 
 const under = (sub, list) => list.map((s) => Object.assign(s, { cat: 'solid', group: 'solid', sub }));
 
-export const MODEL_SHAPES = [...under('Things', THINGS), ...under('Plants and animals', LIVING)];
+const MODEL_SHAPES = [...under('Things', THINGS), ...under('Plants and animals', LIVING)];
+
+return { MODEL_SHAPES };
+});

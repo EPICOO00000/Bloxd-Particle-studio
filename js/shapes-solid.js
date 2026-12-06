@@ -6,6 +6,14 @@ import {
   parsePath, placeDrawing, fitDrawing, drawingNet, spin,
   joinNets, mapNet, fitNet, sketch, mix, netPart, smooth, ballPoints, blobPoints,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 // ---------------------------------------------------------------- tools
 
@@ -987,10 +995,13 @@ const LIVING = [
 
 const under = (sub, list) => list.map((s) => Object.assign(s, { cat: 'solid', group: 'solid', sub }));
 
-export const SOLID_SHAPES = [
+const SOLID_SHAPES = [
   ...under('More solids', SOLIDS),
   ...under('Round things', ROUND),
   ...under('Buildings', BUILDINGS),
   ...under('Things', THINGS),
   ...under('Plants and animals', LIVING),
 ];
+
+return { SOLID_SHAPES };
+});

@@ -1,7 +1,16 @@
 // More pictures, added when the library grew to 3,624 shapes: nature and animals.
 
 import { around } from './shape-kit.js';
-import { star, pictures } from './shapes-emblems.js';
+import { unpack as emblemsFile } from './shapes-emblems.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { star, pictures } = emblemsFile();
 
 // ---------------------------------------------------------------- nature
 
@@ -119,7 +128,7 @@ const BEASTS = [
   ['trilobite', 'Trilobite', 'M3.8,0.6 L4.8,-0.2 M3.8,-0.8 L4.8,-1.6 M3.5,-2.2 L4.4,-3 D1.2,3.2 | N E0,0 3,4.8 0 360 M-1.8,2.2 Q0,1.2 1.8,2.2 M-1.9,0.6 L1.9,0.6 M-2,-0.8 L2,-0.8 M-1.7,-2.2 L1.7,-2.2 M-1,-3.6 L1,-3.6', 'fossil ancient sea bug extinct'],
 ];
 
-export const OUTDOOR_SHAPES = [
+const OUTDOOR_SHAPES = [
   ...pictures('nature', 'Sky and weather', SKY),
   ...pictures('nature', 'Plants', PLANTS),
   ...pictures('nature', 'Land and sea', LAND),
@@ -130,3 +139,6 @@ export const OUTDOOR_SHAPES = [
   ...pictures('animals', 'Bugs', BUGS),
   ...pictures('animals', 'Dinosaurs and dragons', BEASTS),
 ];
+
+return { OUTDOOR_SHAPES };
+});

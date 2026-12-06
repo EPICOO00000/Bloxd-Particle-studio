@@ -652,7 +652,7 @@ export const MORPH_TIME = 1.5;
 
 /** The fields that say which points an object is made of, set to those of a form (see js/forms.js). */
 export function setForm(node, form) {
-  for (const field of ['path', 'points', 'deform']) delete node[field];
+  for (const field of ['path', 'points', 'words', 'deform']) delete node[field];
   Object.assign(node, clone(form));
   return node;
 }
@@ -684,6 +684,7 @@ export function morphNodes(objects, ids, spec = {}) {
     return { error: 'Morph turns one shape into another. Select the shape that changes, then Ctrl+click the shape it turns into.' };
   }
   if (isGroup(a) || isGroup(b)) return { error: 'A group cannot be morphed. Select two shapes, or two shapes inside the group.' };
+  if (a.preset || b.preset) return { error: 'A game effect cannot be morphed: the game plays it as it is. Select two shapes.' };
   const wait = Math.max(0, Number.isFinite(Number(spec.wait)) ? Number(spec.wait) : MORPH_WAIT);
   const time = Math.max(MIN_KEY_GAP, Number.isFinite(Number(spec.time)) ? Number(spec.time) : MORPH_TIME);
   const needs = wait >= MIN_KEY_GAP ? 2 : 1;
@@ -730,6 +731,7 @@ export function joinNodes(objects, ids) {
   const chosen = new Set(ids);
   const leaves = objects.filter((o) => chosen.has(o.id) && !isGroup(o));
   if (leaves.length < 2 || leaves.length !== ids.length) return { error: 'Join makes one shape out of several. Select two or more shapes (no groups).' };
+  if (leaves.some((o) => o.preset)) return { error: 'A game effect cannot be joined: it is not made of particles. Take it out of the selection.' };
   const first = tree.byId.get(ids[0]);
   const inverse = invAffine(flipZ(mulAffine(tree.aroundOf(first, -Infinity), viewMatrix(first))));
   if (!inverse) return { error: `${first.name} is squashed flat (a size of 0). Give it a size first.` };

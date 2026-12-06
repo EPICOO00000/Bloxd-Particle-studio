@@ -5,6 +5,14 @@
 import {
   family, edgeOf as edge, joined, at, path, closed, circle, dot, box, bow, bowTo, bend, wavy, ball, sparkle, polar,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -249,5 +257,8 @@ const towers = family({
   }),
 });
 
-export const BUILDING_SHAPES = [...houses, ...castles, ...towers];
-export const BUILDING_HEADINGS = ['Houses', 'Castles', 'Towers'];
+const BUILDING_SHAPES = [...houses, ...castles, ...towers];
+const BUILDING_HEADINGS = ['Houses', 'Castles', 'Towers'];
+
+return { BUILDING_HEADINGS, BUILDING_SHAPES };
+});

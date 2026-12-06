@@ -3,8 +3,17 @@
 // dealt out). A part is written as the left half of its rows, the last sign
 // of a row being the middle column: '#' is a particle, '.' is none.
 
-import { sprite, half } from './shapes-pixel.js';
+import { unpack as pixelFile } from './shapes-pixel.js';
 import { deal } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { sprite, half } = pixelFile();
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -198,5 +207,8 @@ const fighters = spriteFamily({
   }),
 });
 
-export const SPRITE_SHAPES = [...invaders, ...heroes, ...fighters];
-export const SPRITE_HEADINGS = ['Pixel invaders', 'Pixel heroes', 'Pixel starfighters'];
+const SPRITE_SHAPES = [...invaders, ...heroes, ...fighters];
+const SPRITE_HEADINGS = ['Pixel invaders', 'Pixel heroes', 'Pixel starfighters'];
+
+return { SPRITE_HEADINGS, SPRITE_SHAPES };
+});

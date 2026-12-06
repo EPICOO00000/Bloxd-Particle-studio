@@ -3,13 +3,21 @@
 // the top are shared with the other files of pictures that were added then.
 
 import { around, fix, drawnShape } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 /** A star outline with `k` points around (cx, cy): `out` to the tips, `inn` to the corners between them. */
-export const star = (cx, cy, out, inn, k = 5, first = 90) => `M${Array.from({ length: 2 * k }, (_, i) => around(cx, cy, i % 2 ? inn : out, first + (180 * i) / k)).join(' L')} Z`;
+const star = (cx, cy, out, inn, k = 5, first = 90) => `M${Array.from({ length: 2 * k }, (_, i) => around(cx, cy, i % 2 ? inn : out, first + (180 * i) / k)).join(' L')} Z`;
 /** Short lines pointing away from (cx, cy), from `from` to `to`, at the given angles. */
-export const rays = (cx, cy, from, to, angles) => angles.map((a) => `M${around(cx, cy, from, a)} L${around(cx, cy, to, a)}`).join(' ');
+const rays = (cx, cy, from, to, angles) => angles.map((a) => `M${around(cx, cy, from, a)} L${around(cx, cy, to, a)}`).join(' ');
 /** Rows of [id, name, drawing, search words] as shapes of one heading. */
-export const pictures = (cat, sub, list) => list.map(([id, name, draw, tags]) => drawnShape({ id, name, cat, sub, draw, tags }));
+const pictures = (cat, sub, list) => list.map(([id, name, draw, tags]) => drawnShape({ id, name, cat, sub, draw, tags }));
 
 // ---------------------------------------------------------------- symbols
 
@@ -160,7 +168,7 @@ const CHARACTERS = [
   ['gas-mask', 'Gas mask', 'O0,1.4 3.6 O-1.5,2.2 1 O1.5,2.2 1 O0,-4.4 1.4', 'toxic apocalypse filter breathing hazmat'],
 ];
 
-export const EMBLEM_SHAPES = [
+const EMBLEM_SHAPES = [
   ...pictures('symbols', 'Arrows', ARROWS),
   ...pictures('symbols', 'Signs', SIGNS),
   ...pictures('symbols', 'Hearts and sparkles', HEARTS),
@@ -169,3 +177,6 @@ export const EMBLEM_SHAPES = [
   ...pictures('faces', 'Smileys', SMILEYS),
   ...pictures('faces', 'Characters', CHARACTERS),
 ];
+
+return { EMBLEM_SHAPES, pictures, rays, star };
+});

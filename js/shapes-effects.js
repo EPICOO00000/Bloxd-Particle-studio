@@ -7,6 +7,14 @@ import {
   parsePath, placeDrawing, joinDrawings, fitDrawing, drawingNet, drawnShape, spin, around, scallop,
   joinNets, mapNet, fitNet, sketch, mix, netPart, smooth, ballPoints,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const equal = (parts, n) => apportion(Array(parts).fill(1), n);
@@ -434,7 +442,7 @@ const ELEMENTS = [
 // ---------------------------------------------------------------- floating things
 
 /** Small flat pictures floating in the air: `places` are [x, y, z, size, turn in degrees]. */
-export function floaters(d, places) {
+function floaters(d, places) {
   const glyph = drawingNet(fitDrawing(typeof d === 'string' ? parsePath(d) : d));
   return joinNets(...places.map(([x, y, z, size, turn = 0]) => {
     const [c, t] = [Math.cos(turn * RAD), Math.sin(turn * RAD)];
@@ -519,9 +527,12 @@ const FLOATING = [
 
 const under = (sub, list) => list.map((s) => Object.assign(s, { cat: 'effects', group: 'solid', sub }));
 
-export const EFFECT_SHAPES = [
+const EFFECT_SHAPES = [
   ...CIRCLES,
   ...under('Rings and shields', RINGS),
   ...under('Elements', ELEMENTS),
   ...under('Floating things', FLOATING),
 ];
+
+return { EFFECT_SHAPES, floaters };
+});

@@ -3,6 +3,14 @@
 // whatever units suit the picture.
 
 import { RAD, drawnShape, stamp, around, scallop, fix } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const CLOUD = 'M-3.4,0 L3.4,0 B3.8,3.1 0.9 B0.8,5 0.8 B-2.9,3.6 0.85 B-3.4,0 0.9 Z';
 const DROP = 'M0,10 C0.6,7.5 3.6,5.5 3.6,3.2 A0,3.2 3.6 0 -180 C-3.6,5.5 -0.6,7.5 0,10';
@@ -120,7 +128,7 @@ const DINOS = [
 
 const pictures = (cat, sub, list) => list.map(([id, name, draw, extra = {}]) => drawnShape({ id, name, cat, sub, draw, ...extra }));
 
-export const LIVING_SHAPES = [
+const LIVING_SHAPES = [
   ...pictures('nature', 'Sky and weather', SKY),
   ...pictures('nature', 'Plants', PLANTS),
   ...pictures('nature', 'Land and sea', LAND),
@@ -131,3 +139,6 @@ export const LIVING_SHAPES = [
   ...pictures('animals', 'Bugs', BUGS),
   ...pictures('animals', 'Dinosaurs and dragons', DINOS),
 ];
+
+return { LIVING_SHAPES };
+});

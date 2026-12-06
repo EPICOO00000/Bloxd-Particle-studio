@@ -5,9 +5,20 @@
 // (see wordDrawing in shapes-words.js), so a new family is a few lines here.
 
 import { drawnShape, parsePath, placeDrawing, joinDrawings, fitDrawing, RAD, fix } from './shape-kit.js';
-import { BARS } from './shapes-text.js';
-import { written, writtenSmall, sign, SMALL_DIGITS } from './shapes-count.js';
-import { wordDrawing } from './shapes-words.js';
+import { unpack as textFile } from './shapes-text.js';
+import { unpack as countFile } from './shapes-count.js';
+import { unpack as wordsFile } from './shapes-words.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { BARS } = textFile();
+const { written, writtenSmall, sign, SMALL_DIGITS } = countFile();
+const { wordDrawing } = wordsFile();
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -17,7 +28,7 @@ const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
   'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** A number up to 999 in words: "forty two", "three hundred". */
-export function inWords(n) {
+function inWords(n) {
   if (n < 20) return ONES[n];
   if (n < 100) return `${TENS[Math.floor(n / 10)]}${n % 10 ? ` ${ONES[n % 10]}` : ''}`;
   return `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` ${inWords(n % 100)}` : ''}`;
@@ -157,7 +168,7 @@ const ROMAN_LETTER = {
   C: ['E2.6,5 2.6,4 55 305', 4.1], D: ['M0,0 L0,10 M0,8.8 L1,8.8 E1,5 2.8,3.8 90 -90 L0,1.2', 3.8], M: ['M0,0 L0,10 L2.6,4 L5.2,10 L5.2,0', 5.2],
 };
 const ROMAN_VALUES = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
-export function romanNumeral(n) {
+function romanNumeral(n) {
   let out = '';
   let left = n;
   for (const [value, letters] of ROMAN_VALUES) {
@@ -267,7 +278,10 @@ const dicePairs = range(1, 6).flatMap((a) => range(a, 6).map((b) => drawnShape({
   tags: `${a} ${b} ${a + b} two dice pair spots pips game roll${a === b ? ' double' : ''}`,
 })));
 
-export const NUMBER_SHAPES = [
+const NUMBER_SHAPES = [
   ...upTo999, ...big, ...percentages, ...places, ...popups, ...prices, ...digitals, ...digitalTimes, ...clocks, ...romans, ...circled, ...badges,
   ...results, ...tables, ...binaries, ...tallies, ...dicePairs,
 ];
+
+return { NUMBER_SHAPES, inWords, romanNumeral };
+});

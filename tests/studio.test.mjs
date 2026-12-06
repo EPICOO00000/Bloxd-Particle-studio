@@ -7,8 +7,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { shard, SHARD } from './shard.mjs';
 import fs from 'node:fs';
-import { shapePoints, SHAPES, SHAPE_BY_ID } from '../js/shapes.js';
+import { shapePoints, allShapes, SHAPE_BY_ID } from '../js/shapes.js';
 import {
   createObject, createGroup, sanitizeScene, computeParticles, sceneDuration, sceneTree, stillPoints, localPoints, LIFE_PER_SECOND,
 } from '../js/scene.js';
@@ -26,6 +27,7 @@ import {
 } from '../js/nodes.js';
 import { createParticle, frameAge } from './babylon-sim.mjs';
 
+const SHAPES = allShapes(); // (this works out the whole library)
 const root = new URL('..', import.meta.url);
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -362,7 +364,7 @@ test('shape studio: every shape of the library is what it was, in objects and in
   assert.ok(SHAPE_BY_ID.cloud && SHAPE_BY_ID.line, 'the library has a cloud and a line');
   assert.equal(SHAPES.length, 53190);
   let points = 0;
-  for (const def of SHAPES) {
+  for (const def of shard(SHAPES)) {
     // as a file from before the Shape Studio has it: the shape, how many, and nothing about tools, lines or points
     const [obj] = scene({ id: 'x', shape: def.id, count: def.count, pos: [1, 2, 3] });
     assert.equal(obj.shape, def.id, `${def.id} is still ${def.id}`);
@@ -372,7 +374,7 @@ test('shape studio: every shape of the library is what it was, in objects and in
     assert.equal(localPoints(obj), shapePoints(def.id, def.count, obj.params), `${def.id}: the very points of the library`);
     points += localPoints(obj).length;
   }
-  assert.ok(points > 100000, `${points} points`);
+  assert.ok(points > 100000 / SHARD.count, `${points} points`);
   // the cloud of the library, by name: 30 particles in the outline of a cloud, not loose points
   const [cloud] = scene({ shape: 'cloud', count: 30 });
   assert.deepEqual([cloud.name, cloud.count, localPoints(cloud).length, 'points' in cloud], ['Cloud', 30, 30, false]);
@@ -1531,6 +1533,13 @@ onPlayerChat = (playerId: any, said: string): boolean | undefined => (said.lengt
     // one is hidden by darkening (blend mode 0) and one is not
     [createObject('circle', { id: 'a', count: 5, expand: 1 }), createObject('circle', { id: 'b', count: 5 })],
     [createObject('circle', { id: 'a', count: 5, start: 1 }), createObject('circle', { id: 'b', count: 5, start: 1, blend: 0 })],
+    // colours across a shape (js/shades.js): its bands are written with H(...), with and without what T(...) can be told at its end
+    [createObject('circle', { id: 'a', count: 9, start: 1, shade: 'rainbow-round' })],
+    [createObject('circle', { id: 'a', count: 9, start: 1, blend: 0, color2: '#00ff00', shade: 'up', keys: [key(1, { color: '#ff0000', color2: '#0000ff', size: 2 })] }),
+      createObject('circle', { id: 'b', count: 5, start: 2, keys: [key(1, { pos: [3, 3, 3] })] }), createObject('heart', { id: 'c', color2: '#00ff00', shade: 'side' })],
+    // the game's own effects (js/presets.js) are played with E(...): alone, and next to particles
+    [createObject('point', { id: 'a', preset: 'aura', scale: [1, 2, 1] })],
+    [createObject('point', { id: 'a', preset: 'mango' }), createObject('circle', { id: 'b', count: 5 }), createObject('circle', { id: 'c', count: 5, start: 1 })],
     [],
   ];
   for (const list of looks) fine(worldCode(scene(...list), { graph: sanitizeGraph(null), own: '', lang: 'ts' }).code, JSON.stringify(list).slice(0, 80));

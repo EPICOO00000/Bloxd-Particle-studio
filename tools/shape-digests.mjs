@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SHAPES, shapePoints, defaultParams } from '../js/shapes.js';
+import { allShapes, shapePoints, defaultParams } from '../js/shapes.js';
 
 /** One number for a shape: its points with the usual number of particles and with 120, and with every slider at both ends. */
 export function shapeDigest(shape) {
@@ -31,22 +31,30 @@ export function shapeDigest(shape) {
   return hash;
 }
 
-/** { 'tab/Heading': 'how many shapes, their fingerprint' } for the whole library. */
-export function shapeDigests() {
+/**
+ * { 'tab/Heading': 'how many shapes, their fingerprint' } for the whole library.
+ * `mine(k)`: is the k-th heading to be worked out? One that is not is in the
+ * answer all the same, with null (the tests look at part of the library in
+ * each of several runs).
+ */
+export function shapeDigests(mine = () => true) {
   const groups = new Map();
-  for (const shape of SHAPES) {
+  for (const shape of allShapes()) {
     const key = `${shape.cat}/${shape.sub || ''}`;
-    const group = groups.get(key) || { size: 0, hash: 2166136261 };
-    group.size++;
-    group.hash = Math.imul(group.hash ^ shapeDigest(shape), 16777619) >>> 0;
-    groups.set(key, group);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(shape);
   }
-  return Object.fromEntries([...groups].map(([key, { size, hash }]) => [key, `${size} ${hash.toString(16).padStart(8, '0')}`]));
+  return Object.fromEntries([...groups].map(([key, shapes], k) => {
+    if (!mine(k)) return [key, null];
+    let hash = 2166136261;
+    for (const shape of shapes) hash = Math.imul(hash ^ shapeDigest(shape), 16777619) >>> 0;
+    return [key, `${shapes.length} ${hash.toString(16).padStart(8, '0')}`];
+  }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const digests = shapeDigests();
   fs.writeFileSync(path.join(here, '../tests/shape-digests.json'), `${JSON.stringify(digests, null, 1)}\n`);
-  console.log(`Wrote tests/shape-digests.json: ${Object.keys(digests).length} headings, ${SHAPES.length} shapes.`);
+  console.log(`Wrote tests/shape-digests.json: ${Object.keys(digests).length} headings, ${allShapes().length} shapes.`);
 }

@@ -8,9 +8,20 @@
 // typing "welcome" finds BIENVENUE, WILLKOMMEN and BENVENUTO as well.
 
 import { drawnShape } from './shape-kit.js';
-import { CAPITALS, DIGITS, MARKS } from './shapes-text.js';
-import { wordDrawing, WORD_TEXTS } from './shapes-words.js';
-import { SMALL_DIGITS } from './shapes-count.js';
+import { unpack as textFile } from './shapes-text.js';
+import { unpack as wordsFile } from './shapes-words.js';
+import { unpack as countFile } from './shapes-count.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { CAPITALS, DIGITS, MARKS } = textFile();
+const { wordDrawing, WORD_TEXTS } = wordsFile();
+const { SMALL_DIGITS } = countFile();
 
 // ---------------------------------------------------------------- writing
 
@@ -29,13 +40,13 @@ const glyphOf = (ch) => (ch === 'I' ? BAR : ch === 'B' ? SMALL_B : BARE_I[ch] ? 
   : CAPITALS[ch] || SMALL_DIGITS[ch] || DIGITS[ch] || MARKS_OF_TEXT[ch]);
 
 /** A word or a few words in capital letters as one drawing: accents, numbers and ! ? ' - . + & are there too. */
-export const phrase = (text) => wordDrawing(text, glyphOf);
+const phrase = (text) => wordDrawing(text, glyphOf);
 
 /** Can this be written with phrase()? */
-export const writable = (text) => [...text].every((ch) => ch === ' ' || glyphOf(ch));
+const writable = (text) => [...text].every((ch) => ch === ' ' || glyphOf(ch));
 
 /** The part of an id a text gives: "JOYEUX NOËL" -> "joyeux-noel", "GO!" -> "go-x", "READY?" -> "ready-q" (an apostrophe leaves no trace). */
-export const slug = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00C6/g, 'AE').replace(/\u0152/g, 'OE').replace(/\u00D8/g, 'O')
+const slug = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00C6/g, 'AE').replace(/\u0152/g, 'OE').replace(/\u00D8/g, 'O')
   .replace(/!/g, ' x').replace(/\?/g, ' q').replace(/'/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 // ---------------------------------------------------------------- where a long word breaks
@@ -48,7 +59,7 @@ const TOGETHER = new Set(['CH', 'SH', 'TH', 'PH', 'CK', 'GH', 'WH', 'QU', 'GN', 
  * consonants, or before a consonant that a vowel follows). Each part has three
  * to nine letters. -1: there is no such place.
  */
-export function breakAt(word) {
+function breakAt(word) {
   const letters = [...word.toUpperCase()];
   const n = letters.length;
   let best = -1;
@@ -296,7 +307,7 @@ const taken = new Set(WORD_TEXTS); // a text is one shape, whatever list it is i
 const ids = new Set(WORD_TEXTS.map((word) => `word-${slug(word)}`));
 
 /** How many particles a text gets when it is added. */
-export const countFor = (text) => Math.max(60, Math.min(300, 21 * [...text].filter((ch) => ch !== ' ').length));
+const countFor = (text) => Math.max(60, Math.min(300, 21 * [...text].filter((ch) => ch !== ' ').length));
 
 function wordsOf(sub, entries, more, tongue = '') {
   const out = [];
@@ -318,7 +329,7 @@ function wordsOf(sub, entries, more, tongue = '') {
   return out;
 }
 
-export const VOCAB_SHAPES = [
+const VOCAB_SHAPES = [
   ...wordsOf('Game words', GAME, 'game sign label'),
   ...wordsOf('Signs and orders', SIGNS, 'sign order notice do'),
   ...wordsOf('Places', PLACES, 'place sign where area'),
@@ -335,12 +346,13 @@ export const VOCAB_SHAPES = [
 ];
 
 /** The lists of English words as they are written above, for the pixel words of shapes-pixel3.js. */
-export const VOCAB_LISTS = { GAME, SIGNS, PLACES, PEOPLE, GAMES, WISHES, THINGS };
+const VOCAB_LISTS = { GAME, SIGNS, PLACES, PEOPLE, GAMES, WISHES, THINGS };
 
 /** Every text that is a shape now, in capital letters: the names (shapes-names.js) leave these out. */
-export const VOCAB_TEXTS = taken;
+const VOCAB_TEXTS = taken;
 
 /** Where the long words of the lists break: [[word in small letters, how many letters stand before the break], ...]. */
-export const VOCAB_BREAKS = breaks;
+const VOCAB_BREAKS = breaks;
 
-export { noteBreaks };
+return { VOCAB_BREAKS, VOCAB_LISTS, VOCAB_SHAPES, VOCAB_TEXTS, breakAt, countFor, glyphOf, noteBreaks, phrase, slug, writable };
+});

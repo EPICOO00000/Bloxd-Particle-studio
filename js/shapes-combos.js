@@ -10,6 +10,14 @@
 import {
   parsePath, fitDrawing, drawingNet, spreadPoints, apportion, resample, scallop, P, RAD, TAU, around,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 // ---------------------------------------------------------------- the little pictures
 
@@ -97,7 +105,7 @@ const lazy = (make) => {
  * A drawing as a little picture that can be put down many times: its corners,
  * the length of its lines (in the box from -1 to 1), and k particles of it.
  */
-export function pictureOf(d) {
+function pictureOf(d) {
   const net = lazy(() => drawingNet(fitDrawing(typeof d === 'string' ? parsePath(d) : d)));
   return {
     corners: lazy(() => net().nodes.length),
@@ -107,7 +115,7 @@ export function pictureOf(d) {
   };
 }
 
-export const minis = MINIS.map(([id, one, many, d, needs, tags, round]) => ({ id, one, many, d, needs, tags, round: round === 'round', ...pictureOf(d) }));
+const minis = MINIS.map(([id, one, many, d, needs, tags, round]) => ({ id, one, many, d, needs, tags, round: round === 'round', ...pictureOf(d) }));
 
 // ---------------------------------------------------------------- formations
 
@@ -351,6 +359,9 @@ const byMini = minis.flatMap((mini) => [
 const built = OUTLINES.flatMap((outline) => BUILDERS.map((id) => madeOf(outline, minis.find((mini) => mini.id === id))));
 
 /** The headings of the Combos tab: one for every little picture, then the big pictures made of little ones. */
-export const COMBO_HEADINGS = [...minis.map((mini) => mini.many[0].toUpperCase() + mini.many.slice(1)), 'Made of little shapes'];
+const COMBO_HEADINGS = [...minis.map((mini) => mini.many[0].toUpperCase() + mini.many.slice(1)), 'Made of little shapes'];
 
-export const COMBO_SHAPES = [...byMini, ...built];
+const COMBO_SHAPES = [...byMini, ...built];
+
+return { COMBO_HEADINGS, COMBO_SHAPES, minis, pictureOf };
+});

@@ -3,6 +3,14 @@
 // units suit the picture — it is centred and scaled to fit by itself.
 
 import { P, drawnShape, parsePath, joinDrawings, spin, around, scallop, fix } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 // [id, name, drawing, extra fields]
 const SYMBOLS = [
@@ -111,8 +119,11 @@ const THINGS = [
 
 const pictures = (cat, list) => list.map(([id, name, draw, extra = {}]) => drawnShape({ id, name, cat, draw, ...extra }));
 
-export const ICON_SHAPES = [
+const ICON_SHAPES = [
   ...pictures('symbols', SYMBOLS),
   ...pictures('nature', NATURE),
   ...pictures('things', THINGS),
 ];
+
+return { ICON_SHAPES };
+});

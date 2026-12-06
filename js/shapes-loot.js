@@ -6,12 +6,21 @@
 import { parsePath } from './shape-kit.js';
 import { flatFamily } from './shape-build.js';
 import { edgeOf as edge, path, closed, oval, bow, dot, box, polar, star, heart, diamond, ball, zigzag, wavy, roundedBox, ringOf, sparkle, left } from './shape-mix.js';
-import { CUPS, STEMS, GOBLET_FEET, BELLIES, NECKS, STAVES, HOOPS, LOCKS, PIECE_HEADS, PIECE_BODIES, PIECE_FEET, COLLARS, CAPS, STALKS } from './shapes-loot3d.js';
+import { unpack as loot3dFile } from './shapes-loot3d.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { CUPS, STEMS, GOBLET_FEET, BELLIES, NECKS, STAVES, HOOPS, LOCKS, PIECE_HEADS, PIECE_BODIES, PIECE_FEET, COLLARS, CAPS, STALKS } = loot3dFile();
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 const MARK = /D(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g;
 /** A profile without the dots that say where its rings are. */
-export const bare = (d) => d.replace(MARK, (mark, x) => (Number(x) > 0 ? '' : mark)).replace(/\s+/g, ' ').trim();
+const bare = (d) => d.replace(MARK, (mark, x) => (Number(x) > 0 ? '' : mark)).replace(/\s+/g, ' ').trim();
 const onAxis = ([x]) => Math.abs(x) < 1e-6;
 
 /**
@@ -19,7 +28,7 @@ const onAxis = ([x]) => Math.abs(x) < 1e-6;
  * every ring, and what is drawn once. What runs along the axis is drawn once, and a ring is not drawn again where
  * a profile runs along it already (the flat underside of a foot).
  */
-export function fromFront(profiles, ...once) {
+function fromFront(profiles, ...once) {
   const sides = profiles.filter(Boolean);
   const half = parsePath(sides.map(bare).join(' '));
   const polys = [...half.polys];
@@ -57,12 +66,12 @@ export function fromFront(profiles, ...once) {
   return { polys: [...polys, ...rest.polys], dots: [...half.dots, ...rest.dots] };
 }
 /** A part is a drawing that is drawn once, or { sides: drawn on the right and on the left, once }. */
-export const part = (p) => (typeof p === 'string' ? { once: p } : p || {});
+const part = (p) => (typeof p === 'string' ? { once: p } : p || {});
 /** The highest and the lowest point of a drawing. */
-export const topOf = (d) => { const { polys, dots } = parsePath(d); return Math.max(...polys.flat().map((p) => p[1]), ...dots.map((p) => p[1])); };
-export const bottomOf = (d) => { const { polys, dots } = parsePath(d); return Math.min(...polys.flat().map((p) => p[1]), ...dots.map((p) => p[1])); };
+const topOf = (d) => { const { polys, dots } = parsePath(d); return Math.max(...polys.flat().map((p) => p[1]), ...dots.map((p) => p[1])); };
+const bottomOf = (d) => { const { polys, dots } = parsePath(d); return Math.min(...polys.flat().map((p) => p[1]), ...dots.map((p) => p[1])); };
 /** Every pair "x,y" of a drawing made wider and higher. */
-export const stretched = (d, wide, high) => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (pair, x, y) => `${Number((x * wide).toFixed(3))},${Number((y * high).toFixed(3))}`);
+const stretched = (d, wide, high) => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (pair, x, y) => `${Number((x * wide).toFixed(3))},${Number((y * high).toFixed(3))}`);
 const across = (b, y) => path(left(b.right(y)), b.right(y));
 const cross = (x, y, r) => `${path([x - r, y - r], [x + r, y + r])} ${path([x - r, y + r], [x + r, y - r])}`;
 const rays = (x, y, from, to, angles) => angles.map((a) => path(polar(x, y, from, a), polar(x, y, to, a))).join(' ');
@@ -486,7 +495,7 @@ const BOOK_COVERS = [
 ];
 
 // (its middle x, y, its size) => drawing
-export const BOOK_SIGNS = [
+const BOOK_SIGNS = [
   ['star', (x, y, s) => star(x, y, 5, s, 0.42 * s)],
   ['moon', (x, y, s) => `M${x + 0.4 * s},${y + s} C${x - 1.3 * s},${y + 0.8 * s} ${x - 1.3 * s},${y - 0.8 * s} ${x + 0.4 * s},${y - s} C${x - 0.4 * s},${y - 0.45 * s} ${x - 0.4 * s},${y + 0.45 * s} ${x + 0.4 * s},${y + s}`],
   ['eye', (x, y, s) => `M${x - s},${y} Q${x},${y + 0.95 * s} ${x + s},${y} Q${x},${y - 0.95 * s} ${x - s},${y} ${oval(x, y, 0.3 * s, 0.3 * s)}`],
@@ -535,5 +544,8 @@ const books = flatFamily({
   }),
 });
 
-export const LOOT_SHAPES = [...goblets, ...pots, ...barrels, ...chests, ...pieces, ...mushrooms, ...rings2d, ...coins, ...scrolls, ...books];
-export const LOOT_HEADINGS = ['Goblets', 'Pots', 'Barrels', 'Chests', 'Game pieces', 'Mushrooms', 'Rings', 'Coins', 'Scrolls', 'Spell books'];
+const LOOT_SHAPES = [...goblets, ...pots, ...barrels, ...chests, ...pieces, ...mushrooms, ...rings2d, ...coins, ...scrolls, ...books];
+const LOOT_HEADINGS = ['Goblets', 'Pots', 'Barrels', 'Chests', 'Game pieces', 'Mushrooms', 'Rings', 'Coins', 'Scrolls', 'Spell books'];
+
+return { BOOK_SIGNS, LOOT_HEADINGS, LOOT_SHAPES, bare, bottomOf, fromFront, part, stretched, topOf };
+});

@@ -1,6 +1,10 @@
 // Shape library: every shape is a list of points ("dozens of small particles").
 // Pure functions, no dependencies — also used by the Node tests.
 //
+// The library has tens of thousands of shapes in some fifty files. A file is
+// worked out when one of its shapes is needed, not when the page starts: see
+// "the files of the library" below.
+//
 // Local coordinates: shapes fit in about [-1, 1] on each axis (2 blocks across at
 // scale 1). Flat shapes lie in the XY plane (standing up, facing the camera).
 //
@@ -71,101 +75,113 @@
 import {
   TAU, GOLDEN, P, resample, apportion, wire, loopEdges, polygon, curve, ring,
 } from './shape-kit.js';
-import { GEO_SHAPES } from './shapes-geo.js';
-import { TEXT_SHAPES } from './shapes-text.js';
-import { ICON_SHAPES } from './shapes-icons.js';
-import { FLAT_SHAPES } from './shapes-flat.js';
-import { SOLID_SHAPES } from './shapes-solid.js';
-import { CURVE_SHAPES } from './shapes-curves.js';
-import { EFFECT_SHAPES } from './shapes-effects.js';
-import { SIGN_SHAPES } from './shapes-signs.js';
-import { LIVING_SHAPES } from './shapes-living.js';
-import { STUFF_SHAPES } from './shapes-stuff.js';
-import { PIXEL_SHAPES } from './shapes-pixel.js';
-import { MARK_SHAPES } from './shapes-marks.js';
-import { WILD_SHAPES } from './shapes-wild.js';
-import { GOODS_SHAPES } from './shapes-goods.js';
-import { EXTRA_SHAPES } from './shapes-extra.js';
-import { SCRIPT_SHAPES } from './shapes-scripts.js';
-import { WORD_SHAPES } from './shapes-words.js';
-import { COUNT_SHAPES } from './shapes-count.js';
-import { PIXEL2_SHAPES } from './shapes-pixel2.js';
-import { FORM_SHAPES } from './shapes-forms.js';
-import { SPACE_SHAPES } from './shapes-space.js';
-import { MODEL_SHAPES } from './shapes-models.js';
-import { MAGIC_SHAPES } from './shapes-magic.js';
-import { EMBLEM_SHAPES } from './shapes-emblems.js';
-import { OUTDOOR_SHAPES } from './shapes-outdoors.js';
-import { NUMBER_SHAPES } from './shapes-numbers.js';
-import { VOCAB_SHAPES, VOCAB_BREAKS } from './shapes-vocab.js';
-import { NAME_SHAPES, NAME_HEADINGS } from './shapes-names.js';
-import { COMBO_SHAPES, COMBO_HEADINGS } from './shapes-combos.js';
-import { BADGE_SHAPES } from './shapes-badges.js';
-import { BENT_SHAPES } from './shapes-bent.js';
-import { PIXEL3_SHAPES } from './shapes-pixel3.js';
-import { ORNAMENT_SHAPES } from './shapes-ornaments.js';
-import { SOLID2_SHAPES } from './shapes-solids2.js';
-import { FAMOUS_SHAPES } from './shapes-famous.js';
-import { LABEL_SHAPES } from './shapes-labels.js';
-import { framedShapes, FRAMED_HEADINGS, AROUND_HEADINGS } from './shapes-framed.js';
-import { MONSTER_SHAPES, MONSTER_HEADINGS } from './shapes-monsters.js';
-import { ROBOT_SHAPES, ROBOT_HEADINGS } from './shapes-robots.js';
-import { ITEM_SHAPES, ITEM_HEADINGS } from './shapes-items.js';
-import { COSMOS_SHAPES, COSMOS_HEADINGS } from './shapes-cosmos.js';
-import { MANDALA_SHAPES, MANDALA_HEADINGS } from './shapes-mandalas.js';
-import { BUILDING_SHAPES, BUILDING_HEADINGS } from './shapes-buildings.js';
-import { SEA_SHAPES, SEA_HEADINGS } from './shapes-sea.js';
-import { SPRITE_SHAPES, SPRITE_HEADINGS } from './shapes-sprites.js';
-import { SPIRO_SHAPES, SPIRO_HEADINGS } from './shapes-spiro.js';
-import { LOOT_SHAPES, LOOT_HEADINGS } from './shapes-loot.js';
-import { GEAR_SHAPES, GEAR_HEADINGS } from './shapes-gear.js';
-import { LOOT3D_SHAPES, LOOT3D_HEADINGS } from './shapes-loot3d.js';
-import { GEAR3D_SHAPES, GEAR3D_HEADINGS } from './shapes-gear3d.js';
+import { unpack as geoFile } from './shapes-geo.js';
+import { unpack as textFile } from './shapes-text.js';
+import { unpack as iconsFile } from './shapes-icons.js';
+import { unpack as flatFile } from './shapes-flat.js';
+import { unpack as solidFile } from './shapes-solid.js';
+import { unpack as curvesFile } from './shapes-curves.js';
+import { unpack as effectsFile } from './shapes-effects.js';
+import { unpack as signsFile } from './shapes-signs.js';
+import { unpack as livingFile } from './shapes-living.js';
+import { unpack as stuffFile } from './shapes-stuff.js';
+import { unpack as pixelFile } from './shapes-pixel.js';
+import { unpack as marksFile } from './shapes-marks.js';
+import { unpack as wildFile } from './shapes-wild.js';
+import { unpack as goodsFile } from './shapes-goods.js';
+import { unpack as extraFile } from './shapes-extra.js';
+import { unpack as scriptsFile } from './shapes-scripts.js';
+import { unpack as wordsFile } from './shapes-words.js';
+import { unpack as countFile } from './shapes-count.js';
+import { unpack as pixel2File } from './shapes-pixel2.js';
+import { unpack as formsFile } from './shapes-forms.js';
+import { unpack as spaceFile } from './shapes-space.js';
+import { unpack as modelsFile } from './shapes-models.js';
+import { unpack as magicFile } from './shapes-magic.js';
+import { unpack as emblemsFile } from './shapes-emblems.js';
+import { unpack as outdoorsFile } from './shapes-outdoors.js';
+import { unpack as numbersFile } from './shapes-numbers.js';
+import { unpack as vocabFile } from './shapes-vocab.js';
+import { unpack as namesFile } from './shapes-names.js';
+import { unpack as combosFile } from './shapes-combos.js';
+import { unpack as badgesFile } from './shapes-badges.js';
+import { unpack as bentFile } from './shapes-bent.js';
+import { unpack as pixel3File } from './shapes-pixel3.js';
+import { unpack as ornamentsFile } from './shapes-ornaments.js';
+import { unpack as solids2File } from './shapes-solids2.js';
+import { unpack as famousFile } from './shapes-famous.js';
+import { unpack as labelsFile } from './shapes-labels.js';
+import { unpack as framedFile } from './shapes-framed.js';
+import { unpack as monstersFile } from './shapes-monsters.js';
+import { unpack as robotsFile } from './shapes-robots.js';
+import { unpack as itemsFile } from './shapes-items.js';
+import { unpack as cosmosFile } from './shapes-cosmos.js';
+import { unpack as mandalasFile } from './shapes-mandalas.js';
+import { unpack as buildingsFile } from './shapes-buildings.js';
+import { unpack as seaFile } from './shapes-sea.js';
+import { unpack as spritesFile } from './shapes-sprites.js';
+import { unpack as spiroFile } from './shapes-spiro.js';
+import { unpack as lootFile } from './shapes-loot.js';
+import { unpack as gearFile } from './shapes-gear.js';
+import { unpack as loot3dFile } from './shapes-loot3d.js';
+import { unpack as gear3dFile } from './shapes-gear3d.js';
 
 export { resample };
 
 /**
  * The tabs of the shape picker, in order. `subs` are the headings inside a tab,
- * in order; shapes without a heading come first.
+ * in order; shapes without a heading come first. `more`: headings that a file
+ * of the library names itself. They are read from it when the headings of the
+ * tab are asked for (see below the list), so the file rests until then.
+ * `size`: how many shapes the tab has. The picker says so before any of them
+ * is worked out; the tests count.
  */
 export const CATEGORIES = [
-  { id: 'basic', name: 'Basic', subs: ['More outlines', 'Shapes in shapes', 'More filled shapes', 'Lines'] },
-  { id: 'solid', name: '3D', subs: ['More solids', 'Polyhedra', 'Round things', 'Buildings', 'Things', 'Plants and animals', 'Letters in 3D', 'Words around a ring'] },
-  { id: 'letters', name: 'Letters', subs: ['Capital letters', 'Small letters', 'Outline letters', 'Accented capitals', 'Accented small letters', 'Greek letters', 'Cyrillic capitals', 'Cyrillic small letters', 'Hiragana', 'Katakana', 'Kanji', 'Hangul', 'Hebrew letters', 'Runes', 'Ogham', 'Morse code', 'Braille', 'Flag signals', 'Pigpen cipher', 'Slanted letters', 'Letter badges'] },
-  { id: 'words', name: 'Words', subs: ['Game words', 'Signs and orders', 'Places', 'People and teams', 'Games and sports', 'Wishes and days', 'Words for things', 'Levels and rounds',
+  { id: 'basic', name: 'Basic', size: 159, subs: ['More outlines', 'Shapes in shapes', 'More filled shapes', 'Lines'] },
+  { id: 'solid', name: '3D', size: 335, subs: ['More solids', 'Polyhedra', 'Round things', 'Buildings', 'Things', 'Plants and animals', 'Letters in 3D', 'Words around a ring'] },
+  { id: 'letters', name: 'Letters', size: 857, subs: ['Capital letters', 'Small letters', 'Outline letters', 'Accented capitals', 'Accented small letters', 'Greek letters', 'Cyrillic capitals', 'Cyrillic small letters', 'Hiragana', 'Katakana', 'Kanji', 'Hangul', 'Hebrew letters', 'Runes', 'Ogham', 'Morse code', 'Braille', 'Flag signals', 'Pigpen cipher', 'Slanted letters', 'Letter badges'] },
+  { id: 'words', name: 'Words', size: 2970, subs: ['Game words', 'Signs and orders', 'Places', 'People and teams', 'Games and sports', 'Wishes and days', 'Words for things', 'Levels and rounds',
     'French words', 'Spanish words', 'German words', 'Italian words', 'Portuguese words',
     'Words in outline letters', 'Words on an arch', 'Words in a valley', 'Words on a wave', 'Words round a circle', 'Words written downwards'] },
-  { id: 'names', name: 'Names', subs: NAME_HEADINGS },
-  { id: 'numbers', name: 'Numbers', subs: ['Numbers', 'Bigger numbers', 'Numbers up to 999', 'Big numbers', 'Digital numbers', 'Digital clock', 'Outline numbers', 'Slanted numbers', 'Circled numbers', 'Number badges',
+  { id: 'names', name: 'Names', size: 1300, subs: [], more: () => namesFile().NAME_HEADINGS },
+  { id: 'numbers', name: 'Numbers', size: 2329, subs: ['Numbers', 'Bigger numbers', 'Numbers up to 999', 'Big numbers', 'Digital numbers', 'Digital clock', 'Outline numbers', 'Slanted numbers', 'Circled numbers', 'Number badges',
     'Roman numerals', 'Mayan numbers', 'Scores', 'Percentages', 'Rankings', 'Prices', 'Results', 'Times tables', 'Tally marks', 'Binary numbers', 'Dice', 'Dominoes',
     'Playing cards', 'Clock times', 'Signs', 'Punctuation', 'Money', 'Maths'] },
-  { id: 'symbols', name: 'Symbols', subs: ['Arrows', 'Signs', 'Hearts and sparkles', 'Music', 'Star signs', 'People and body', 'Speech bubbles', 'Keys and mouse', 'Shields', 'Badges'] },
-  { id: 'faces', name: 'Faces', subs: ['Smileys', 'Characters', 'Text faces'] },
-  { id: 'nature', name: 'Nature', subs: ['Sky and weather', 'Suns', 'Snowflakes', 'Plants', 'Flowers', 'Land and sea'] },
-  { id: 'animals', name: 'Animals', subs: ['Pets and farm', 'Wild animals', 'Birds', 'Sea animals', 'Bugs', 'Dinosaurs and dragons'] },
-  { id: 'food', name: 'Food', subs: ['Fruit and vegetables', 'Meals', 'Sweets', 'Drinks'] },
-  { id: 'things', name: 'Things', subs: ['Tools', 'Weapons', 'Treasure and magic', 'Games and sport', 'Music', 'Home', 'Party and holidays'] },
-  { id: 'travel', name: 'Travel', subs: ['Vehicles', 'Buildings'] },
-  { id: 'costume', name: 'Costume', subs: ['Wings', 'On the head', 'Clothes'] },
-  { id: 'pixel', name: 'Pixel art', subs: ['Game items', 'Creatures', 'Faces', 'Nature and food', 'Signs and things', 'Pixel letters', 'Pixel small letters', 'Pixel numbers', 'Pixel words', ...SPRITE_HEADINGS] },
-  { id: 'curves', name: 'Curves', subs: ['More flat curves', 'Famous curves', 'More curves in 3D', ...SPIRO_HEADINGS] },
-  { id: 'patterns', name: 'Patterns', subs: ['Tilings', 'Borders', 'Frames', 'Fractals', 'Mandalas'] },
-  { id: 'effects', name: 'Effects', subs: ['Magic circles', 'Rings and shields', 'Elements', 'Floating things'] },
-  { id: 'combos', name: 'Combos', subs: COMBO_HEADINGS },
-  { id: 'framed', name: 'Framed', subs: FRAMED_HEADINGS },
-  { id: 'decorated', name: 'Decorated', subs: AROUND_HEADINGS },
-  { id: 'monsters', name: 'Monsters', subs: MONSTER_HEADINGS },
-  { id: 'robots', name: 'Robots', subs: ROBOT_HEADINGS },
-  { id: 'items', name: 'Items', subs: ITEM_HEADINGS },
-  { id: 'space', name: 'Space', subs: COSMOS_HEADINGS },
-  { id: 'mandalas', name: 'Mandalas', subs: MANDALA_HEADINGS },
-  { id: 'buildings', name: 'Buildings', subs: BUILDING_HEADINGS },
-  { id: 'sea', name: 'Sea', subs: SEA_HEADINGS },
-  { id: 'loot', name: 'Loot', subs: LOOT_HEADINGS },
-  { id: 'gear', name: 'Gear', subs: GEAR_HEADINGS },
-  { id: 'loot3d', name: '3D loot', subs: LOOT3D_HEADINGS },
-  { id: 'gear3d', name: '3D gear', subs: GEAR3D_HEADINGS },
+  { id: 'symbols', name: 'Symbols', size: 764, subs: ['Arrows', 'Signs', 'Hearts and sparkles', 'Music', 'Star signs', 'People and body', 'Speech bubbles', 'Keys and mouse', 'Shields', 'Badges'] },
+  { id: 'faces', name: 'Faces', size: 109, subs: ['Smileys', 'Characters', 'Text faces'] },
+  { id: 'nature', name: 'Nature', size: 233, subs: ['Sky and weather', 'Suns', 'Snowflakes', 'Plants', 'Flowers', 'Land and sea'] },
+  { id: 'animals', name: 'Animals', size: 160, subs: ['Pets and farm', 'Wild animals', 'Birds', 'Sea animals', 'Bugs', 'Dinosaurs and dragons'] },
+  { id: 'food', name: 'Food', size: 74, subs: ['Fruit and vegetables', 'Meals', 'Sweets', 'Drinks'] },
+  { id: 'things', name: 'Things', size: 164, subs: ['Tools', 'Weapons', 'Treasure and magic', 'Games and sport', 'Music', 'Home', 'Party and holidays'] },
+  { id: 'travel', name: 'Travel', size: 75, subs: ['Vehicles', 'Buildings'] },
+  { id: 'costume', name: 'Costume', size: 53, subs: ['Wings', 'On the head', 'Clothes'] },
+  { id: 'pixel', name: 'Pixel art', size: 1933, subs: ['Game items', 'Creatures', 'Faces', 'Nature and food', 'Signs and things', 'Pixel letters', 'Pixel small letters', 'Pixel numbers', 'Pixel words'], more: () => spritesFile().SPRITE_HEADINGS },
+  { id: 'curves', name: 'Curves', size: 184, subs: ['More flat curves', 'Famous curves', 'More curves in 3D'], more: () => spiroFile().SPIRO_HEADINGS },
+  { id: 'patterns', name: 'Patterns', size: 227, subs: ['Tilings', 'Borders', 'Frames', 'Fractals', 'Mandalas'] },
+  { id: 'effects', name: 'Effects', size: 256, subs: ['Magic circles', 'Rings and shields', 'Elements', 'Floating things'] },
+  { id: 'combos', name: 'Combos', size: 1918, subs: [], more: () => combosFile().COMBO_HEADINGS },
+  { id: 'framed', name: 'Framed', size: 5191, subs: [], more: () => framedFile().FRAMED_HEADINGS },
+  { id: 'decorated', name: 'Decorated', size: 4809, subs: [], more: () => framedFile().AROUND_HEADINGS },
+  { id: 'monsters', name: 'Monsters', size: 1840, subs: [], more: () => monstersFile().MONSTER_HEADINGS },
+  { id: 'robots', name: 'Robots', size: 1120, subs: [], more: () => robotsFile().ROBOT_HEADINGS },
+  { id: 'items', name: 'Items', size: 2210, subs: [], more: () => itemsFile().ITEM_HEADINGS },
+  { id: 'space', name: 'Space', size: 1400, subs: [], more: () => cosmosFile().COSMOS_HEADINGS },
+  { id: 'mandalas', name: 'Mandalas', size: 840, subs: [], more: () => mandalasFile().MANDALA_HEADINGS },
+  { id: 'buildings', name: 'Buildings', size: 840, subs: [], more: () => buildingsFile().BUILDING_HEADINGS },
+  { id: 'sea', name: 'Sea', size: 840, subs: [], more: () => seaFile().SEA_HEADINGS },
+  { id: 'loot', name: 'Loot', size: 5000, subs: [], more: () => lootFile().LOOT_HEADINGS },
+  { id: 'gear', name: 'Gear', size: 5000, subs: [], more: () => gearFile().GEAR_HEADINGS },
+  { id: 'loot3d', name: '3D loot', size: 5000, subs: [], more: () => loot3dFile().LOOT3D_HEADINGS },
+  { id: 'gear3d', name: '3D gear', size: 5000, subs: [], more: () => gear3dFile().GEAR3D_HEADINGS },
 ];
+
+for (const tab of CATEGORIES) {
+  const { subs: own, more } = tab;
+  if (!more) continue;
+  let all = null;
+  delete tab.more;
+  Object.defineProperty(tab, 'subs', { enumerable: true, get: () => all || (all = [...own, ...more()]) });
+}
 
 /**
  * id, name, group ('flat' | 'solid': how the picker draws its little picture),
@@ -419,45 +435,199 @@ const PLACES = {
   'travel/Buildings': 'house castle',
 };
 
-// The shapes that are put together by rule (see shape-mix.js). They are not pictures for the frames of shapes-framed.js.
-const NEW_SHAPES = [
-  ...MONSTER_SHAPES, ...ROBOT_SHAPES, ...ITEM_SHAPES, ...COSMOS_SHAPES, ...MANDALA_SHAPES, ...BUILDING_SHAPES, ...SEA_SHAPES,
-  ...SPRITE_SHAPES, ...SPIRO_SHAPES,
-  ...LOOT_SHAPES, ...GEAR_SHAPES, ...LOOT3D_SHAPES, ...GEAR3D_SHAPES,
+// ---- the files of the library
+//
+// The 24 shapes above are there when the page starts. The others are in files, and a file gives its
+// shapes when they are first needed (`unpack`: see whenAsked in shape-kit.js): when their tab is opened,
+// when a scene has one of them, when the search looks through them all. So the page starts quickly,
+// however many shapes there are.
+//
+// This list says of every file which tabs its shapes stand in. Its order is the order in which the
+// shapes of a tab stand. The tests check it against the files.
+const file = (unpack, list, tabs) => ({ unpack, list, tabs: tabs.split(' '), shapes: null });
+
+// Drawn by hand, or put together from letters and pictures. Their ids are words ("cat", "word-welcome").
+const DRAWN = [
+  file(() => ({ FIRST_SHAPES }), 'FIRST_SHAPES', 'basic solid'),
+  file(geoFile, 'GEO_SHAPES', 'basic solid curves effects'),
+  file(textFile, 'TEXT_SHAPES', 'letters numbers'),
+  file(iconsFile, 'ICON_SHAPES', 'symbols faces nature animals food things travel'),
+  file(flatFile, 'FLAT_SHAPES', 'basic patterns'),
+  file(solidFile, 'SOLID_SHAPES', 'solid'),
+  file(curvesFile, 'CURVE_SHAPES', 'curves'),
+  file(effectsFile, 'EFFECT_SHAPES', 'effects'),
+  file(signsFile, 'SIGN_SHAPES', 'symbols faces'),
+  file(livingFile, 'LIVING_SHAPES', 'nature animals'),
+  file(stuffFile, 'STUFF_SHAPES', 'food things travel costume'),
+  file(pixelFile, 'PIXEL_SHAPES', 'pixel'),
+  file(marksFile, 'MARK_SHAPES', 'symbols faces'),
+  file(wildFile, 'WILD_SHAPES', 'nature animals'),
+  file(goodsFile, 'GOODS_SHAPES', 'food things travel costume'),
+  file(extraFile, 'EXTRA_SHAPES', 'basic solid curves patterns effects'),
+  file(scriptsFile, 'SCRIPT_SHAPES', 'letters'),
+  file(wordsFile, 'WORD_SHAPES', 'letters words numbers faces'),
+  file(countFile, 'COUNT_SHAPES', 'numbers'),
+  file(pixel2File, 'PIXEL2_SHAPES', 'pixel'),
+  file(formsFile, 'FORM_SHAPES', 'basic symbols curves patterns'),
+  file(spaceFile, 'SPACE_SHAPES', 'solid'),
+  file(modelsFile, 'MODEL_SHAPES', 'solid'),
+  file(magicFile, 'MAGIC_SHAPES', 'effects'),
+  file(emblemsFile, 'EMBLEM_SHAPES', 'symbols faces'),
+  file(outdoorsFile, 'OUTDOOR_SHAPES', 'nature animals'),
+  file(numbersFile, 'NUMBER_SHAPES', 'numbers'),
+  file(vocabFile, 'VOCAB_SHAPES', 'words'),
+  file(namesFile, 'NAME_SHAPES', 'names'),
+  file(combosFile, 'COMBO_SHAPES', 'combos'),
+  file(badgesFile, 'BADGE_SHAPES', 'letters symbols'),
+  file(bentFile, 'BENT_SHAPES', 'solid words'),
+  file(pixel3File, 'PIXEL3_SHAPES', 'pixel'),
+  file(ornamentsFile, 'ORNAMENT_SHAPES', 'symbols nature patterns effects'),
+  file(solids2File, 'SOLID2_SHAPES', 'solid'),
+  file(famousFile, 'FAMOUS_SHAPES', 'curves'),
+  file(labelsFile, 'LABEL_SHAPES', 'letters words numbers symbols'),
 ];
 
-/** Every shape, grouped by tab in the order of CATEGORIES, and by heading inside a tab. */
-export const SHAPES = (() => {
-  const drawn = [
-    ...FIRST_SHAPES, ...GEO_SHAPES, ...TEXT_SHAPES, ...ICON_SHAPES,
-    ...FLAT_SHAPES, ...SOLID_SHAPES, ...CURVE_SHAPES, ...EFFECT_SHAPES,
-    ...SIGN_SHAPES, ...LIVING_SHAPES, ...STUFF_SHAPES, ...PIXEL_SHAPES,
-    ...MARK_SHAPES, ...WILD_SHAPES, ...GOODS_SHAPES, ...EXTRA_SHAPES,
-    ...SCRIPT_SHAPES, ...WORD_SHAPES, ...COUNT_SHAPES, ...PIXEL2_SHAPES, ...FORM_SHAPES, ...SPACE_SHAPES, ...MODEL_SHAPES, ...MAGIC_SHAPES, ...EMBLEM_SHAPES, ...OUTDOOR_SHAPES,
-    ...NUMBER_SHAPES, ...VOCAB_SHAPES, ...NAME_SHAPES, ...COMBO_SHAPES, ...BADGE_SHAPES, ...BENT_SHAPES, ...PIXEL3_SHAPES, ...ORNAMENT_SHAPES, ...SOLID2_SHAPES, ...FAMOUS_SHAPES, ...LABEL_SHAPES,
-  ];
-  const byId = new Map(drawn.map((s) => [s.id, s]));
-  for (const [place, ids] of Object.entries(PLACES)) {
-    const [cat, sub] = place.split('/');
-    for (const id of ids.split(' ')) Object.assign(byId.get(id), { cat, sub });
-  }
-  // (the pictures in frames are made from the pictures above, so they come once every picture is in its place)
-  const all = [...drawn, ...framedShapes(drawn), ...NEW_SHAPES];
-  return CATEGORIES.flatMap((c) => {
-    const mine = all.filter((s) => s.cat === c.id);
-    const stray = mine.find((s) => s.sub && !c.subs.includes(s.sub));
-    if (stray) throw new Error(`Shape ${stray.id}: the ${c.name} tab has no heading "${stray.sub}"`);
-    return [...mine.filter((s) => !s.sub), ...c.subs.flatMap((sub) => mine.filter((s) => s.sub === sub))];
-  });
-})();
+// Every picture of the picture tabs in a frame, and with things around it: made from all that is drawn.
+// Their ids end the way their names do ("cat-in-a-circle", "cupcake-with-sparkles").
+const FRAMED = file(() => ({ FRAMED_SHAPES: framedFile().framedShapes(drawn()) }), 'FRAMED_SHAPES', 'framed decorated');
+FRAMED.ids = /-(?:in-a-circle|in-a-square|in-a-hexagon|on-a-shield|in-a-speech-bubble|on-a-banner|on-a-sign|with-sparkles|with-hearts|with-stars|with-a-crown|with-a-halo)$/;
 
-export const SHAPE_BY_ID = Object.fromEntries(SHAPES.map((s) => [s.id, s]));
+// Put together by rule, each kind from a few parts (see shape-mix.js). They are numbered: "<kind>-<number>".
+// They are not pictures for the frames.
+const numbered = (unpack, list, tabs, kinds) => ({ ...file(unpack, list, tabs), ids: new RegExp(`^(?:${kinds.split(' ').join('|')})-\\d+$`) });
+const MADE = [
+  numbered(monstersFile, 'MONSTER_SHAPES', 'monsters', 'round-monster tall-monster wide-monster square-monster furry-monster bumpy-monster pear-monster rock-monster slime ghost'),
+  numbered(robotsFile, 'ROBOT_SHAPES', 'robots', 'walking-robot rolling-robot hovering-robot tank-robot'),
+  numbered(itemsFile, 'ITEM_SHAPES', 'items', 'sword potion key shield gem star-wand orb-staff crystal-wand moon-wand heart-wand crook-staff flame-wand trident sun-staff axe double-axe hammer mallet pickaxe mace scythe spear club crown'),
+  numbered(cosmosFile, 'COSMOS_SHAPES', 'space', 'rocket flying-saucer starship planet alien'),
+  numbered(mandalasFile, 'MANDALA_SHAPES', 'mandalas', 'snow-crystal flower rosette'),
+  numbered(buildingsFile, 'BUILDING_SHAPES', 'buildings', 'house castle tower'),
+  numbered(seaFile, 'SEA_SHAPES', 'sea', 'fish jellyfish boat'),
+  numbered(spritesFile, 'SPRITE_SHAPES', 'pixel', 'px-invader px-hero px-starfighter'),
+  numbered(spiroFile, 'SPIRO_SHAPES', 'curves', 'spirograph'),
+  numbered(lootFile, 'LOOT_SHAPES', 'loot', 'goblet pot barrel chest game-piece mushroom ring coin scroll spell-book'),
+  numbered(gearFile, 'GEAR_SHAPES', 'gear', 'helmet lantern bomb hat bow arrow boot armour amulet torch'),
+  numbered(loot3dFile, 'LOOT3D_SHAPES', 'loot3d', '3d-potion 3d-goblet 3d-pot 3d-barrel 3d-chest 3d-gem 3d-crown 3d-game-piece 3d-mushroom 3d-ring'),
+  numbered(gear3dFile, 'GEAR3D_SHAPES', 'gear3d', '3d-sword 3d-axe 3d-hammer 3d-shield 3d-helmet 3d-key 3d-staff 3d-lantern 3d-bomb 3d-hat'),
+];
+
+const FILES = [...DRAWN, FRAMED, ...MADE];
+
+const byId = new Map();
+const placeOf = new Map(Object.entries(PLACES).flatMap(([place, ids]) => {
+  const [cat, sub] = place.split('/');
+  return ids.split(' ').map((id) => [id, { cat, sub }]);
+}));
+
+/** The shapes of a file. They are worked out now if they were not yet. */
+function open(f) {
+  if (!f.shapes) {
+    const shapes = f.unpack()[f.list];
+    for (const s of shapes) {
+      if (placeOf.has(s.id)) Object.assign(s, placeOf.get(s.id));
+      byId.set(s.id, s);
+    }
+    f.shapes = shapes;
+  }
+  return f.shapes;
+}
+open(DRAWN[0]);
+
+let drawnOnes = null;
+/** All that is drawn, every picture in its place: what the frames are made from. */
+const drawn = () => drawnOnes || (drawnOnes = DRAWN.flatMap(open));
+
+/**
+ * The shape with that id (undefined: there is none). The file it is in is
+ * worked out for it: a numbered shape and a framed one say by their id which
+ * file that is, and for any other the drawn files are gone through.
+ */
+export function shapeById(id) {
+  if (typeof id !== 'string' || !id) return undefined;
+  if (!byId.has(id)) {
+    const made = MADE.find((f) => f.ids.test(id));
+    if (made) open(made);
+    else if (FRAMED.ids.test(id)) open(FRAMED);
+    else DRAWN.some((f) => { open(f); return byId.has(id); });
+  }
+  return byId.get(id);
+}
+
+const inTab = new Map();
+
+/** Have the shapes of that tab been worked out? (Asking for them is quick then.) */
+export const tabReady = (tabId) => inTab.has(tabId);
+
+/** The shapes of a tab, in the order the picker shows them: those without a heading first, then heading by heading. */
+export function shapesIn(tabId) {
+  if (!inTab.has(tabId)) {
+    const tab = CATEGORIES.find((c) => c.id === tabId);
+    if (!tab) return [];
+    const first = [];
+    const under = new Map(tab.subs.map((sub) => [sub, []]));
+    for (const f of FILES) {
+      if (!f.tabs.includes(tabId)) continue;
+      for (const s of open(f)) {
+        if (s.cat !== tabId) continue;
+        if (s.sub && !under.has(s.sub)) throw new Error(`Shape ${s.id}: the ${tab.name} tab has no heading "${s.sub}"`);
+        (s.sub ? under.get(s.sub) : first).push(s);
+      }
+    }
+    inTab.set(tabId, first.concat(...under.values()));
+  }
+  return inTab.get(tabId);
+}
+
+let everything = null;
+
+/**
+ * Every shape, tab by tab in the order of CATEGORIES, and by heading inside a
+ * tab. This works out the whole library: for the search, the tests and the
+ * tools. The page asks for a tab (shapesIn) or a shape (shapeById) instead.
+ */
+export function allShapes() {
+  if (!everything) {
+    const all = CATEGORIES.flatMap((c) => shapesIn(c.id));
+    if (all.length !== FILES.reduce((n, f) => n + open(f).length, 0)) {
+      throw new Error('A file of the library has shapes in a tab that the list of files does not name for it');
+    }
+    everything = all;
+  }
+  return everything;
+}
+
+/** How many shapes there are, without working any of them out. */
+export const SHAPE_TOTAL = CATEGORIES.reduce((n, c) => n + c.size, 0);
+
+/** The files that have been worked out so far, by the name of their list ("LOOT_SHAPES"): the tests look at it. */
+export const openFiles = () => FILES.filter((f) => f.shapes).map((f) => f.list);
+
+/** For the tests: every file of the library with its shapes, the tabs the list names for it and how its ids look. */
+export const libraryFiles = () => FILES.map((f) => ({ list: f.list, tabs: f.tabs, ids: f.ids || null, shapes: open(f) }));
+
+/**
+ * Every shape by its id, as if it were one big table: SHAPE_BY_ID[id]. A shape
+ * whose file has not been worked out yet is worked out when it is asked for
+ * (see shapeById). Listing the table (Object.keys) works out the whole library.
+ */
+export const SHAPE_BY_ID = new Proxy(Object.create(null), {
+  get: (_, id) => shapeById(id),
+  has: (_, id) => !!shapeById(id),
+  ownKeys: () => allShapes().map((s) => s.id),
+  getOwnPropertyDescriptor: (_, id) => {
+    const value = shapeById(id);
+    return value ? { value, enumerable: true, configurable: true, writable: false } : undefined;
+  },
+  set: () => false,
+  defineProperty: () => false,
+  deleteProperty: () => false,
+});
 
 const TAB_NAME = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name.toLowerCase()]));
 
 /** Default values of a shape's extra sliders. */
 export function defaultParams(shapeId) {
-  const shape = SHAPE_BY_ID[shapeId];
+  const shape = shapeById(shapeId);
   const out = {};
   for (const p of (shape && shape.params) || []) out[p.key] = p.default;
   return out;
@@ -465,10 +635,10 @@ export function defaultParams(shapeId) {
 
 // ---- the search
 //
-// What the search looks at, shape by shape in the order of SHAPES: the name, the sign, and all the text
+// What the search looks at, shape by shape in the order of allShapes(): the name, the sign, and all the text
 // of the shape (name, sign, search words, the name of its tab, its id) in small letters.
 const lookup = [];
-// A word of that text -> the shapes that have it (their places in SHAPES). The library has some ten
+// A word of that text -> the shapes that have it (their places in allShapes()). The library has some ten
 // thousand different words, a million in all: a search goes through the words, not through the shapes.
 const partsOf = new Map();
 // A heading -> the shapes that stand under it.
@@ -476,9 +646,10 @@ const underHeading = new Map();
 const BETWEEN = /[\s-]/; // what stands between two words of a text
 
 /** Writes down what the search needs, up to the shape at `upTo` (left out: all of them). */
-function searchIndex(upTo = SHAPES.length) {
-  for (let order = lookup.length; order < upTo; order++) {
-    const s = SHAPES[order];
+function searchIndex(upTo = Infinity) {
+  const shapes = allShapes();
+  for (let order = lookup.length; order < Math.min(upTo, shapes.length); order++) {
+    const s = shapes[order];
     const name = s.name.toLowerCase();
     const label = (s.label || '').toLowerCase();
     const all = `${name} ${label} ${(s.tags || '').toLowerCase()} ${TAB_NAME[s.cat]} ${s.id}`;
@@ -498,13 +669,23 @@ function searchIndex(upTo = SHAPES.length) {
 }
 
 /**
- * Gets the search ready, `some` shapes at a time. The page calls it again and again while it has nothing
- * else to do, so that the first letter typed is answered at once. True as long as there is more to do.
+ * Gets the search ready, a little at a time: first the files of the library, one for every call, then
+ * what the search looks at, `some` shapes for every call. The page calls it again and again while it
+ * has nothing else to do, so that the first letter typed is answered at once. True as long as there
+ * is more to do.
  */
 export function prepareSearch(some = 2500) {
-  searchIndex(Math.min(SHAPES.length, lookup.length + some));
-  return lookup.length < SHAPES.length;
+  const rests = FILES.find((f) => !f.shapes);
+  if (rests) {
+    open(rests);
+    return true;
+  }
+  searchIndex(lookup.length + some);
+  return lookup.length < allShapes().length;
 }
+
+/** Is the search ready, so that it answers at once? */
+export const searchReady = () => !!everything && lookup.length >= everything.length;
 
 // Which shapes were met in the search that is running (a number per search, so that nothing has to be wiped).
 let met = null;
@@ -582,7 +763,8 @@ export function searchShapes(text) {
   if (!words.length) return [];
   const typed = words.join(' ');
   const index = searchIndex();
-  if (!met) met = new Int32Array(SHAPES.length);
+  const all = allShapes();
+  if (!met) met = new Int32Array(all.length);
   // the shapes that have every word: the word that the fewest have first
   const lists = [...new Set(words)].map(shapesWith).sort((a, b) => a.length - b.length);
   let orders = lists[0];
@@ -602,7 +784,7 @@ export function searchShapes(text) {
     else if (oneWord && !typed.includes('-') && startsWord(x.all, typed, BETWEEN)) rank = 4; // a word of its text does
     return [rank, order];
   });
-  return found.sort((p, q) => p[0] - q[0] || p[1] - q[1]).map((f) => SHAPES[f[1]]);
+  return found.sort((p, q) => p[0] - q[0] || p[1] - q[1]).map((f) => all[f[1]]);
 }
 
 // Where a long word under a picture may break. On a narrow button it then breaks there, with a
@@ -638,12 +820,23 @@ const BREAKS = new Map((
   + 'star|fighter'
 ).split(' ').map((word) => [word.replace('|', ''), word.indexOf('|')]));
 
-for (const [word, at] of VOCAB_BREAKS) if (!BREAKS.has(word)) BREAKS.set(word, at); // (the long words of the Words and Names tabs)
+// The long words of the Words and Names tabs: their files note where each of them breaks (noteBreaks in
+// shapes-vocab.js). They are asked for a word that is not in the list above, and only then.
+let noted = null;
+const breakOf = (word) => {
+  if (BREAKS.has(word)) return BREAKS.get(word);
+  if (!noted) {
+    namesFile();
+    bentFile();
+    noted = vocabFile().VOCAB_BREAKS;
+  }
+  return noted.get(word);
+};
 
 /** What stands under the picture of a shape: its sign or its name, with a soft hyphen where a long word may break. */
 export function shapeCaption(shape) {
   return (shape.label || shape.name).replace(/\p{L}{9,}/gu, (word) => {
-    const at = BREAKS.get(word.toLowerCase());
+    const at = breakOf(word.toLowerCase());
     return at ? `${word.slice(0, at)}\u00AD${word.slice(at)}` : word;
   });
 }
@@ -658,7 +851,7 @@ const RECENT_MAX = 300;
 /** Points of a shape. 'point' (a single particle) is the trivial shape. */
 export function shapePoints(shapeId, count, params = {}) {
   if (shapeId === 'point') return [[0, 0, 0]];
-  const shape = SHAPE_BY_ID[shapeId];
+  const shape = shapeById(shapeId);
   if (!shape) return [[0, 0, 0]];
   const n = Math.max(shape.min, Math.min(MAX_COUNT, Math.round(Number(count) || shape.count)));
   const full = { ...defaultParams(shapeId) };

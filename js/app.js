@@ -3,7 +3,10 @@
 // edits.js and moves.js, the code generator in codegen.js and the 3D view in
 // viewport.js.
 
-import { SHAPES, SHAPE_BY_ID, CATEGORIES, shapePoints, defaultParams, searchShapes, prepareSearch, shapeCaption, MAX_COUNT } from './shapes.js';
+import {
+  SHAPE_BY_ID, SHAPE_TOTAL, CATEGORIES, shapePoints, shapesIn, tabReady, defaultParams, searchShapes, prepareSearch, searchReady,
+  shapeCaption, MAX_COUNT,
+} from './shapes.js';
 import {
   TEXTURES, PLACEHOLDER_TEXTURES, BLEND_MODES, LIFE_PER_SECOND, createObject, sanitizeScene,
   computeParticles, sceneDuration, sceneTree, isGroup, rgbToHex, localPoints,
@@ -13,16 +16,23 @@ import {
   EASES, MAX_KEYS, MIN_KEY_GAP, MAX_START, MAX_REPEAT, MIN_EVERY, keyHasColor, keyHasSize,
   keyHasForm, flipZ, viewMatrix, mulAffine, applyMatrix,
 } from './motion.js';
-import { formName, formPoints, basePoints, PATH, CLOUD, PATH_MODES, MAX_NODES } from './forms.js';
+import { formName, formPoints, basePoints, PATH, CLOUD, TEXT, PATH_MODES, MAX_NODES } from './forms.js';
+import { TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, styleFor, textCount, textMin } from './writing.js';
+import { SHADES, isShade, shadeById, shadeOf, partnerColor } from './shades.js';
+import { PRESET_GROUPS, FIRST_PRESET, BOX_MIN, BOX_MAX, presetName, presetColor } from './presets.js';
+import {
+  PICTURE_SIZES, PICTURE_COLOURS, MANY_DOTS, blockSize, shrinkPicture, reducePicture, hasBackground, pictureObjects, pictureSize, pictureName,
+} from './picture.js';
 import { DEFORMERS, DEFORMER_BY_ID, newDeformer, handlesOf, dragHandle, MAX_DEFORMERS, MAX_POINTS } from './deform.js';
 import { generateCode, LIMITS, PRECISIONS } from './codegen.js';
 import {
   uniqueName, topNodes, removeNodes, moveInto, groupNodes, ungroup, duplicateNodes, mirrorNodes, stretchNodes,
-  copyKeys, pasteKeys, movePivot, arrayNodes, MAX_ARRAY,
+  copyKeys, pasteKeys, movePivot, arrayNodes, MAX_ARRAY, MAX_OBJECTS,
   morphNodes, joinNodes, bakeForm, formCopyAt, invAffine, MORPH_WAIT, MORPH_TIME,
 } from './edits.js';
 import { MOVES, MOVE_BY_ID, moveFields, mostTimes, applyMove } from './moves.js';
 import { EXAMPLES } from './examples-data.js';
+import { READY, readyObjects } from './ready.js';
 import { createViewport } from './viewport.js';
 import { createCodeWindow } from './code-ui.js';
 import { sanitizeCode, WORLD_CHARS } from './nodes.js';
@@ -32,7 +42,7 @@ import { createLibrary, browserStores, cleanName, cleanThumb, fileNameOf, nameOf
 import { createScenes } from './library-ui.js';
 import { createTimeline } from './timeline.js';
 import { assetUrl } from './assets.js';
-import { $, h, clone, round, selectOnEntry, category, recall, keep } from './ui.js';
+import { $, h, clone, round, selectOnEntry, category, recall, recalled, keep } from './ui.js';
 
 const MANY_PARTICLES = 600; // above this one click may lag slower devices
 /**
@@ -136,6 +146,15 @@ const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : '
 const isSmall = () => window.matchMedia('(max-width: 900px)').matches;
 /** There is a mouse: a pointer can rest on something. */
 const canHover = () => window.matchMedia('(hover: hover)').matches;
+/**
+ * A finger does the pointing (a phone, a tablet): the page then speaks of fingers and taps, and shows the
+ * switch "Several", which stands for the Ctrl key. It follows what was used last: see pointerIs().
+ */
+let byFinger = window.matchMedia('(pointer: coarse)').matches;
+/** "Several" is on: a click or a tap adds to what is selected, or takes it out again. */
+let several = false;
+/** How more than one thing gets selected, in the words of what is in hand. */
+const severalWay = () => (byFinger ? 'switch on "Several" above the Scene list and tap them' : 'Ctrl+click');
 
 function starterScene() {
   return [
@@ -282,6 +301,8 @@ function commit() {
 }
 
 function restore(json) {
+  // (first of all: stopping brings the settings up to date, and they are still those of what is there now)
+  stopPlaying();
   // (which groups are open in the lists is not a step for Undo: they stay as they are now)
   const open = new Map(state.objects.filter(isGroup).map((g) => [g.id, g.open]));
   state.objects = sanitizeScene({ objects: JSON.parse(json) }).objects;
@@ -294,7 +315,6 @@ function restore(json) {
   Object.assign(state.studio, { tool: -1, point: -1 }); // (the tool or the dot it was on may be gone)
   state.pickFor = null;
   reveal();
-  stopPlaying();
   store();
   renderList();
   renderInspector();
@@ -353,7 +373,7 @@ const poseNow = (node) => standOf(node).pose;
 function costOf(node, tr = tree()) {
   let n = 0;
   for (const leaf of tr.leavesOf(node)) {
-    if (tr.isHidden(leaf)) continue;
+    if (tr.isHidden(leaf) || leaf.preset) continue; // (one of the game's own effects is no particle of the studio's: effectsOf counts those)
     const points = leaf.shape === 'point' ? 1 : localPoints(leaf).length;
     // (a piece can be for other points than the ones the object starts with: a key changed its shape)
     const cost = (play) => planOf(leaf, play).pieces.reduce((sum, piece) => sum + (piece.pts ? piece.pts.length : points), 0);
@@ -409,7 +429,7 @@ function updateStats() {
   const pill = $('#count');
   const blocks = result.parts.length;
   const split = state.export.target === 'block' && blocks > 1;
-  pill.textContent = `${plural(result.particles, 'particle')}${split ? ` · ${blocks} blocks` : ''}`;
+  pill.textContent = `${plural(result.particles, 'particle')}${result.effects ? ` + ${plural(result.effects, 'effect')}` : ''}${split ? ` · ${blocks} blocks` : ''}`;
   pill.className = `pill${result.particles > MANY_PARTICLES || split ? ' warn' : ''}`;
   pill.title = split
     ? `The code needs ${blocks} code blocks stacked on top of each other (16,000 characters fit in one).`
@@ -442,7 +462,7 @@ function tinted(texture, color, px) {
 }
 
 /** Ctrl adds to what is selected, Shift takes everything from the last one to this one. */
-const howClicked = (e) => ({ add: e.ctrlKey || e.metaKey, range: e.shiftKey });
+const howClicked = (e) => ({ add: e.ctrlKey || e.metaKey || several, range: e.shiftKey });
 
 /** The scene list: groups first, what is in them under them. A closed group hides what it holds. */
 function renderList() {
@@ -475,7 +495,8 @@ function renderList() {
       }, h('span', { class: 'chev' }))
       : tinted(node.texture, node.color, 40),
     h('span', { class: 'name' }, node.name),
-    h('span', { class: 'n', title: group ? 'Things in this group' : 'Particles' }, String(group ? tr.childrenOf(node).length : node.shape === 'point' ? 1 : localPoints(node).length)),
+    h('span', { class: 'n', title: group ? 'Things in this group' : node.preset ? 'One of the game\'s own effects' : 'Particles' },
+      node.preset ? 'fx' : String(group ? tr.childrenOf(node).length : node.shape === 'point' ? 1 : localPoints(node).length)),
     h('button', {
       title: node.hidden ? 'Show' : 'Hide', 'aria-label': node.hidden ? 'Show' : 'Hide',
       onclick: (e) => { e.stopPropagation(); node.hidden = !node.hidden; commit(); renderInspector(); refresh(); },
@@ -657,8 +678,11 @@ function mirrorSelected(axis) {
 }
 
 function groupSelected() {
-  if (!state.selection.length) return toast('Select the objects for the group first. Ctrl+click selects several.');
+  if (!state.selection.length) {
+    return toast(`Select the objects for the group first. ${byFinger ? 'With "Several" switched on above the Scene list, every tap selects one more.' : 'Ctrl+click selects several.'}`);
+  }
   const made = groupNodes(state.objects, state.selection);
+  setSeveral(false); // (they are one now)
   return take(made, { ids: [made.id], say: 'Group made. Move, turn or resize it and everything in it comes along.' });
 }
 
@@ -700,7 +724,8 @@ function toggleFold(id) {
 function allPoints(enough = null) {
   const points = computeParticles(state.objects, null).map((p) => p.pos);
   const end = duration();
-  if (state.objects.some((o) => o.keys.length || o.move && o.move.some((v) => v))) {
+  // (it flies: between keys, or by itself with Move, Scatter, Grow or Gravity)
+  if (state.objects.some((o) => o.keys.length || o.move && (o.move.some((v) => v) || o.spread || o.expand || o.gravity))) {
     for (let i = 1; i <= 8; i++) {
       if (enough && enough()) break;
       const shown = computeParticles(state.objects, (end * i) / 8.02);
@@ -851,7 +876,7 @@ function headOf(node) {
   const group = isGroup(node);
   const def = SHAPE_BY_ID[node.shape];
   const custom = !group && !def && node.shape !== 'point'; // drawn, or loose points
-  const fallback = group ? 'Group' : def ? def.name : custom ? formName(node) : 'Particle';
+  const fallback = group ? 'Group' : def ? def.name : custom ? formName(node) : node.preset ? presetName(node.preset) : 'Particle';
   const name = h('input', {
     type: 'text', maxLength: 40, 'aria-label': 'Name', value: node.name,
     oninput: () => { node.name = name.value.trim() || fallback; },
@@ -859,7 +884,7 @@ function headOf(node) {
   });
   selectOnEntry(name);
   return h('div', { class: 'ins-head' },
-    h('h2', {}, group ? 'Group' : def ? `${def.name} shape` : custom ? formName(node) : 'Single particle'),
+    h('h2', {}, group ? 'Group' : def ? `${def.name} shape` : node.shape === TEXT ? 'Text' : custom ? formName(node) : node.preset ? 'Game effect' : 'Single particle'),
     row('Name', name),
     h('div', { class: 'buttons' },
       h('button', { onclick: duplicateSelected, title: 'Ctrl+D' }, 'Duplicate'),
@@ -897,15 +922,45 @@ function lookSection(obj) {
     onchange: () => { edit((o) => { o.blend = Number(blend.value); }); commit(); blend.blur(); },
   }, BLEND_MODES.map((b) => h('option', { value: b.id }, `${b.name} (${b.id})`)));
   fields.push({ sync: () => { const o = selectedObject(); if (o) blend.value = String(o.blend); } });
+  // Colours across the shape (js/shades.js): its two colours from one side to the other, or a rainbow.
+  const shade = h('select', {
+    id: 'shade', 'aria-label': 'How the colours go across the shape',
+    onchange: () => {
+      edit((o) => {
+        if (!isShade(shade.value)) delete o.shade;
+        else {
+          o.shade = shade.value;
+          if (!shadeById(o.shade).rainbow && o.color2 === null) o.color2 = partnerColor(o.color); // (two colours need a second one)
+        }
+      });
+      commit();
+      renderInspector();
+      shade.blur();
+    },
+  }, h('option', { value: '' }, obj.color2 !== null ? 'Mixed at random' : 'One colour'),
+  h('optgroup', { label: 'Two colours across the shape' }, SHADES.filter((s) => !s.rainbow).map((s) => h('option', { value: s.id }, s.name))),
+  h('optgroup', { label: 'A rainbow across the shape' }, SHADES.filter((s) => s.rainbow).map((s) => h('option', { value: s.id }, s.name))));
+  fields.push({ sync: () => { const o = selectedObject(); if (o) shade.value = o.shade || ''; } });
+  const shadeSays = (o) => {
+    const way = shadeById(o.shade);
+    if (!way) return '';
+    if (!shadeOf(o)) return 'A key turns this shape into another one (a morph): then colours cannot go across it, and it looks as it does without them.';
+    return way.rainbow ? `${way.about} A rainbow has its own colours: the ones above are not used.` : way.about;
+  };
   return category('look', 'Look', [
     h('div', { class: 'tex-grid' }, texButtons),
     h('p', { class: 'tex-name' }, texName, h('span', { class: 'note' }, texNote)),
     row('Colour', colorControl((o) => o.color, setColor, 'Colour')),
     swatches(setColor),
     row('Mix with', inline(
-      checkbox('second colour', (o) => o.color2 !== null, (o, on) => { o.color2 = on ? '#ffffff' : null; }),
+      checkbox('second colour', (o) => o.color2 !== null, (o, on) => {
+        o.color2 = on ? '#ffffff' : null;
+        if (!on && o.shade && !shadeById(o.shade).rainbow) delete o.shade; // (two colours across the shape: gone with the second one)
+      }),
       obj.color2 !== null ? colorControl((o) => o.color2 || '#ffffff', (o, v) => { o.color2 = v; }, 'Second colour') : null)),
-    obj.color2 !== null ? note('Each particle gets a random colour between the two.') : null,
+    obj.color2 !== null && !obj.shade ? note('Each particle gets a random colour between the two.') : null,
+    obj.shape !== 'point' ? row('Colours', shade) : null,
+    obj.shape !== 'point' ? liveNote(shadeSays) : null,
     row('Size', sliderPair({ get: (o) => o.size, set: (o, v) => { o.size = v; if (o.size2 !== null) o.size2 = Math.max(o.size2, v); }, min: 0.05, max: 2, step: 0.05, numMax: 50, label: 'Particle size' })),
     row('Random', inline(
       checkbox('sizes up to', (o) => o.size2 !== null, (o, on) => { o.size2 = on ? round(o.size * 2, 2) : null; }),
@@ -923,6 +978,105 @@ function shapeSection(def) {
     (def.params || []).map((p) => row(p.label, sliderPair({
       get: (o) => o.params[p.key] ?? p.default, set: (o, v) => { o.params[p.key] = v; }, min: p.min, max: p.max, step: p.step, label: p.label,
     }))),
+  ], { open: true, summary: summary((o) => plural(count(o), 'particle')) });
+}
+
+/**
+ * One of the game's own effects ("+ A game effect", js/presets.js): which one
+ * it is, and the box it plays in. The studio cannot show what it looks like.
+ */
+function effectSection() {
+  const pick = h('select', {
+    id: 'effect-pick', 'aria-label': 'Which effect of the game',
+    onchange: () => {
+      edit((o) => {
+        if (!o.preset) return;
+        const named = o.name === presetName(o.preset) || o.name.startsWith(`${presetName(o.preset)} `); // (a name somebody typed stays)
+        o.preset = pick.value;
+        o.color = presetColor(o.preset); // (the colour of its mark in the 3D view)
+        if (named) o.name = uniqueName(state.objects.filter((other) => other !== o), presetName(o.preset));
+      });
+      commit();
+      renderInspector();
+      refresh();
+      pick.blur();
+    },
+  }, PRESET_GROUPS.map((group) => h('optgroup', { label: `${group.name} (${group.ids.length})` },
+    group.ids.map((id) => h('option', { value: id }, presetName(id))))));
+  fields.push({ sync: () => { const o = selectedObject(); if (o && o.preset) pick.value = o.preset; } });
+  const side = (o, i, v) => { o.scale[i] = Math.min(BOX_MAX, Math.max(BOX_MIN, Math.abs(v))); };
+  return category('effect', 'Game effect', [
+    row('Effect', pick),
+    liveNote((o) => (o.preset ? (PRESET_GROUPS.find((group) => group.ids.includes(o.preset)) || {}).about || '' : '')),
+    row('Box', xyz((o) => o.scale.map(Math.abs), side, 0.5, 'Side of the box')),
+    note('Blocks wide, high and deep. The game plays the effect inside this box when the block is clicked.'),
+    note('What it looks like is in the game and nowhere else: the studio marks the box. Paste the code in your world to see it.'),
+    liveNote((o) => (o.preset ? `In the code: presetId "${o.preset}".` : '')),
+  ], { open: true, summary: summary((o) => (o.preset ? presetName(o.preset) : '')) });
+}
+
+/** A text of one's own (js/writing.js): what it says, how it is written, how many particles write it. */
+function textSection(node) {
+  const said = h('p', { class: 'note', id: 'text-said', hidden: true });
+  // The text as it is typed stays in the box; the object has what of it can be written, in capitals.
+  const write = (raw, style) => {
+    const text = cleanText(raw);
+    const left = unwritable(raw);
+    const outlined = style === 'outline' && styleFor(text, style) !== 'outline';
+    said.textContent = !text ? 'Type a letter, a number or one of ! ? . , : ; - + & \' " / = # * ( ) < > % _ \u2665 \u2605'
+      : left.length ? `Left out, because there is no drawing for ${left.length > 1 ? 'them' : 'it'}: ${left.slice(0, 12).join(' ')}`
+        : outlined ? `Outline letters take many particles: a text of up to ${MAX_OUTLINED} letters can have them. This one is written in a line.` : '';
+    said.hidden = !said.textContent;
+    if (!text) return; // (nothing to write: the text stays what it was until there is)
+    edit((o) => {
+      if (o.shape !== TEXT) return;
+      const before = o.words;
+      const usual = o.count === textCount(before.text, before.style);
+      const named = o.name === before.text;
+      o.words = { text, style: styleFor(text, style) };
+      // as many particles as that takes, unless another number was chosen; and never fewer than the letters have corners
+      o.count = Math.min(MAX_COUNT, Math.max(textMin(o.words), usual ? textCount(text, o.words.style) : o.count));
+      if (named) { // (a name somebody typed stays)
+        o.name = text;
+        const name = $('#inspector .ins-head input[type="text"]');
+        if (name) name.value = text;
+      }
+    });
+  };
+  const box = h('input', {
+    type: 'text', id: 'text-box', maxLength: MAX_TEXT, value: node.words.text, 'aria-label': 'The text', autocomplete: 'off', spellcheck: false,
+    oninput: () => write(box.value, selectedObject().words.style),
+    onchange: () => {
+      if (!cleanText(box.value)) said.hidden = true; // (left empty: the text it had is back in the box)
+      box.value = selectedObject().words.text;
+      commit();
+    },
+  });
+  const how = h('select', {
+    id: 'text-style', 'aria-label': 'How the text is written',
+    onchange: () => { write(selectedObject().words.text, how.value); how.value = selectedObject().words.style; commit(); how.blur(); },
+  }, TEXT_STYLES.map((style) => h('option', { value: style.id }, style.name)));
+  let pair = null;
+  fields.push({ // (before the slider is brought up to date: it must know its smallest number first)
+    sync: () => {
+      const o = selectedObject();
+      if (!o || o.shape !== TEXT) return;
+      if (document.activeElement !== how) how.value = o.words.style;
+      if (document.activeElement !== box) box.value = o.words.text;
+      for (const el of pair.querySelectorAll('input')) el.min = textMin(o.words); // (the fewest: one for every corner of the letters)
+    },
+  });
+  pair = sliderPair({
+    get: (o) => o.count, set: (o, v) => { o.count = Math.max(textMin(o.words), Math.round(v)); }, min: 1, max: MAX_COUNT, step: 1, label: 'Particle count',
+  });
+  const count = (o) => formPoints(o).length;
+  return category('shape', 'Text', [
+    row('Text', box),
+    said,
+    row('Written', how),
+    row('How many', pair),
+    liveNote((o) => (o.shape === TEXT && o.count <= textMin(o.words) ? 'One particle for every corner of the letters: fewer would lose a corner.' : '')),
+    note(`Up to ${MAX_TEXT} letters, numbers and signs, in capitals. A letter is one block high: Resize makes the text bigger, and Center (F) shows all of it.`),
   ], { open: true, summary: summary((o) => plural(count(o), 'particle')) });
 }
 
@@ -1181,8 +1335,8 @@ function arrangeSection(nodes) {
   return category('arrange', 'Group and mirror', [
     row('In group', into),
     note(groups.length
-      ? 'Or drag it onto a group in the Scene list. For a new group: select the objects (Ctrl+click) and press Group.'
-      : 'There is no group yet. To make one: select the objects (Ctrl+click) and press Group above the Scene list.'),
+      ? `${byFinger ? '' : 'Or drag it onto a group in the Scene list. '}For a new group: select the objects (${severalWay()}) and press Group.`
+      : `There is no group yet. To make one: select the objects (${severalWay()}) and press Group above the Scene list.`),
     row('Mirror copy', h('div', { class: 'buttons tight' }, SIDES.map(([name, axis], i) => h('button', {
       title: `${name}: a twin on the other side`, 'data-mirror': axis, onclick: () => mirrorSelected(i),
     }, axis)))),
@@ -1242,6 +1396,9 @@ function particlesOf(objects) {
   return tr.leaves().reduce((n, leaf) => n + costOf(leaf, tr), 0);
 }
 
+/** How many of the game's own effects a scene plays (js/presets.js). */
+const effectsOf = (objects) => sceneTree(objects).leaves().filter((leaf) => leaf.preset).length;
+
 function makeArray() {
   const nodes = selectedNodes();
   if (!nodes.length) return;
@@ -1279,7 +1436,7 @@ function showArray() {
 function arrayTool() {
   if (!state.selection.length) {
     toast(`Array makes copies of what is selected, in a row, a grid or a ring. ${state.objects.length
-      ? 'Select something first: click it in the 3D view.' : 'Add a particle or a shape first.'}`);
+      ? `Select something first: ${byFinger ? 'tap' : 'click'} it in the 3D view.` : 'Add a particle or a shape first.'}`);
     return;
   }
   $('#toast').hidden = true; // (whatever it said, "select something first" for one, is answered)
@@ -1300,7 +1457,9 @@ function arraySection(nodes) {
     if (trial.error !== undefined) said.textContent = trial.error;
     else {
       const more = particlesOf(trial.objects) - particlesOf(state.objects);
-      said.textContent = `Makes ${trial.made} ${trial.made === 1 ? 'copy' : 'copies'}: ${plural(more, 'particle')} more.${canHover() && !isSmall() ? ' The 3D view shows them while the mouse is here.' : ''}`;
+      const effects = effectsOf(trial.objects) - effectsOf(state.objects);
+      const what = [more || !effects ? plural(more, 'particle') : '', effects ? plural(effects, 'game effect') : ''].filter(Boolean).join(' and ');
+      said.textContent = `Makes ${trial.made} ${trial.made === 1 ? 'copy' : 'copies'}: ${what} more.${canHover() && !isSmall() ? ' The 3D view shows them while the mouse is here.' : ''}`;
     }
   };
   /** A number, a choice or a tick was changed by hand. */
@@ -1403,13 +1562,22 @@ const KEYBOARD = [
   ['1, 2, 3, 4', 'open or close Add, Scene, Settings, Timeline'],
 ];
 
+/** The same for a screen that is touched. */
+const FINGERS = [
+  ['One finger', 'in the 3D view: turn the view'], ['Two fingers', 'slide the view; apart or together: nearer or further'],
+  ['Tap', 'select; in a group: the group first, tap again for what is in it'], ['Drag an arrow', 'move, turn or resize what is selected'],
+  ['Several', 'the switch above the Scene list: every tap adds to what is selected. For groups and for Morph'],
+  ['Top bar', 'its two rows slide sideways: there are more buttons to the right'],
+  ['Coloured buttons', 'in the corners of the 3D view: open or close Add, Scene, Settings and Timeline, one at a time'],
+];
+
 function nothingSelected() {
   return [
     h('div', { class: 'ins-head' },
       h('h2', {}, 'How it works'),
       h('ol', { class: 'steps' },
         h('li', {}, 'Press ', h('b', {}, '+ Add'), ' and pick a particle or a shape. Or open one of the ', h('b', {}, 'Examples'), ' at the top.'),
-        h('li', {}, h('b', {}, 'Click'), ' it in the 3D view and drag the arrows to move it. Its settings appear here, in categories that open when you click them.'),
+        h('li', {}, h('b', {}, byFinger ? 'Tap' : 'Click'), ` it in the 3D view and drag the arrows to move it. Its settings appear here, in categories that open when you ${byFinger ? 'tap' : 'click'} them.`),
         h('li', {}, h('b', {}, 'Export code'), ', paste it into a code block in Bloxd and click the block.')),
       note('The coloured buttons in the corners of the 3D view open and close the parts of the page: + Add, Scene, Settings and Timeline. Shut, they leave the whole window to the 3D view.')),
     category('show', 'Whole show', [
@@ -1421,15 +1589,20 @@ function nothingSelected() {
     ], { summary: liveNote(() => `${round(duration(), 1)} s`, 'span') }),
     category('tips', 'Tips', [
       note('The crate in the middle is your code block. Everything appears in the game exactly where you see it around the block. One grid square is one block. Y is up.'),
-      note(h('b', {}, 'Timing: '), 'open the Timeline and drag the bar of an object to make it appear later. To make it move: click it, click a later time on the row of numbers, press Add key and move it.'),
-      note(h('b', {}, 'Groups: '), 'select several objects (Ctrl+click), press Group, and they move, turn and resize as one. A wing is a group; so is a whole dragon.'),
+      note(h('b', {}, 'Timing: '), `open the Timeline and drag the bar of an object to make it appear later. To make it move: ${byFinger ? 'tap it, tap' : 'click it, click'} a later time on the row of numbers, press Add key and move it.`),
+      note(h('b', {}, 'Groups: '), `select several objects (${severalWay()}), press Group, and they move, turn and resize as one. A wing is a group; so is a whole dragon.`),
       note(h('b', {}, 'Ready-made moves: '), 'Flap, Pulse, Spin, Orbit and more work out the keys for you. Select something and open that category.'),
       note(h('b', {}, 'Repeat: '), 'under Time, an object or a whole group can be played again and again, for fire, smoke or rain.'),
       note(h('b', {}, 'Array: '), 'select something and press Array at the top, or the key A, for copies of it in a row, a grid or a ring.'),
       note(h('b', {}, 'Shape Studio: '), 'select a shape and press Shape Studio at the top, or the key S, to bend, twist, inflate and pull it, or to move its points one by one. "Draw your own shape" in Add starts a line of your own.'),
-      note(h('b', {}, 'Morph: '), 'select a shape, Ctrl+click a second one and press Morph at the top, or the key M: the first turns into the second.'),
+      note(h('b', {}, 'Morph: '), byFinger
+        ? 'switch on "Several" above the Scene list, tap a shape and then a second one, and press Morph at the top: the first turns into the second.'
+        : 'select a shape, Ctrl+click a second one and press Morph at the top, or the key M: the first turns into the second.'),
       note(h('b', {}, 'Code: '), 'press Code at the top, or the key C, to say when and where the scene plays in the game: when a player clicks, joins, hits a mob, types a command. With nodes, or with code of your own.'),
     ]),
+    byFinger ? category('fingers', 'With your fingers', [
+      h('dl', { class: 'keys' }, FINGERS.map(([keys, does]) => [h('dt', {}, keys), h('dd', {}, does)])),
+    ], { open: true }) : null,
     category('keyboard', 'Keyboard and mouse', [
       h('dl', { class: 'keys' }, KEYBOARD.map(([keys, does]) => [h('dt', {}, keys), h('dd', {}, does)])),
     ]),
@@ -1446,7 +1619,7 @@ function severalSelected(nodes) {
         h('button', { class: 'primary', onclick: groupSelected, title: 'Ctrl+G' }, 'Group'),
         h('button', { onclick: duplicateSelected, title: 'Ctrl+D' }, 'Duplicate'),
         h('button', { onclick: showArray, title: 'Copies in a row, a grid or a ring (A)' }, 'Array'),
-        nodes.every((n) => !isGroup(n)) ? h('button', { onclick: joinSelected, title: 'One shape made of loose points out of all of them' }, 'Join') : null,
+        nodes.every((n) => !isGroup(n) && !n.preset) ? h('button', { onclick: joinSelected, title: 'One shape made of loose points out of all of them' }, 'Join') : null,
         h('button', { onclick: () => { for (const n of nodes) n.hidden = !hidden; commit(); renderInspector(); refresh(); } }, hidden ? 'Show' : 'Hide'),
         h('button', { class: 'danger', onclick: () => removeSelected(), title: 'Delete' }, 'Delete')),
       note('Group them to move, turn and resize them as one, and to give them keys together.')),
@@ -1469,7 +1642,9 @@ function renderInspector() {
     const def = SHAPE_BY_ID[node.shape];
     parts = isGroup(node)
       ? [headOf(node), placeSection(node), timeSection(node), keysSection(node), movesSection(node), arrangeSection(nodes), arraySection(nodes)]
-      : [headOf(node), lookSection(node), def ? shapeSection(def) : null, node.shape === 'point' ? null : studioSection(),
+      // (one of the game's own effects has no look and no timing of the studio's: which one, where, and how big its box is)
+      : node.preset ? [headOf(node), effectSection(), placeSection(node), arrangeSection(nodes), arraySection(nodes)]
+      : [headOf(node), lookSection(node), def ? shapeSection(def) : node.shape === TEXT ? textSection(node) : null, node.shape === 'point' ? null : studioSection(),
         placeSection(node), timeSection(node), keysSection(node),
         movesSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
   }
@@ -1845,9 +2020,10 @@ function studioTool() {
   const node = selectedObject();
   if (state.selection.length !== 1 || !node || isGroup(node) || node.shape === 'point') {
     const what = !state.objects.length ? 'Add a shape first, or press "Draw your own shape" in + Add.'
-      : isGroup(node) && state.selection.length === 1 ? 'A group has no shape of its own: click a shape inside it.'
-        : node && node.shape === 'point' && state.selection.length === 1 ? 'A single particle has no shape to bend: select a shape, or press "Draw your own shape" in + Add.'
-          : 'Select one shape first: click it in the 3D view. Or press "Draw your own shape" in + Add.';
+      : isGroup(node) && state.selection.length === 1 ? `A group has no shape of its own: ${byFinger ? 'tap' : 'click'} a shape inside it.`
+        : node && node.preset && state.selection.length === 1 ? 'A game effect has no shape to bend: the game plays it as it is. Select a shape, or press "Draw your own shape" in + Add.'
+          : node && node.shape === 'point' && state.selection.length === 1 ? 'A single particle has no shape to bend: select a shape, or press "Draw your own shape" in + Add.'
+            : `Select one shape first: ${byFinger ? 'tap' : 'click'} it in the 3D view. Or press "Draw your own shape" in + Add.`;
     toast(`The Shape Studio bends, twists and pulls a shape, and lets you draw one. ${what}`);
     return;
   }
@@ -1881,12 +2057,56 @@ function drawShape() {
   toast('Drag the white dots to draw. More corners, a closed or a filled shape: in the settings, under Shape Studio.');
 }
 
+/** "+ A game effect": one of the game's own effects (js/presets.js), marked by a single particle, with its settings open. */
+function addEffect() {
+  stopPlaying();
+  endPick();
+  const pos = [0.5, 1.5, 0.5];
+  const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - pos[i]) < 1e-6));
+  while (taken()) pos[0] += 1.5; // never hide a new object inside an old one
+  const obj = createObject('point', { pos, preset: FIRST_PRESET, color: presetColor(FIRST_PRESET), texture: 'glint' });
+  obj.name = uniqueName(state.objects, presetName(FIRST_PRESET));
+  state.objects.push(obj);
+  state.selection = [obj.id];
+  commit();
+  showPanel('settings', true);
+  showCategory('effect');
+  refresh();
+  toast('A game effect: choose which one in the settings on the right. The studio marks the box it plays in; the game shows the effect.');
+}
+
+/** "+ Write your own text": a text object, with its text box open and ready to be typed over. */
+function writeText() {
+  stopPlaying();
+  endPick();
+  const pos = [0.5, 2.5, 0.5];
+  const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - pos[i]) < 1e-6));
+  while (taken()) pos[1] += 1.5; // (a text is wide: the next one goes above, not beside)
+  const words = { text: 'HELLO', style: 'line' };
+  const obj = createObject(TEXT, { pos, count: textCount(words.text, words.style), texture: state.style.texture, color: state.style.color, words });
+  obj.name = uniqueName(state.objects, obj.name);
+  state.time = 0;
+  state.objects.push(obj);
+  state.selection = [obj.id];
+  commit();
+  showPanel('settings', true);
+  showCategory('shape');
+  refresh();
+  const box = $('#inspector #text-box'); // (the settings make this box: it is not in index.html)
+  if (box) {
+    box.focus();
+    box.select();
+  }
+  toast('Type your text in the settings on the right. "Written" bends it: on an arch, on a wave, round a circle.');
+}
+
 // ------------------------------------------------------------------ morph: one shape turns into another
 
 /** The two shapes a morph is for, the one that changes first (the order they were selected in). null when it is not two shapes. */
 function morphPair() {
   const picked = state.selection.map(nodeOf).filter(Boolean);
-  return picked.length === 2 && picked.every((n) => !isGroup(n)) ? picked : null;
+  // (one of the game's own effects is not made of particles: there is nothing to fly from one shape to the other)
+  return picked.length === 2 && picked.every((n) => !isGroup(n) && !n.preset) ? picked : null;
 }
 
 function makeMorph() {
@@ -1931,8 +2151,12 @@ function morphSection() {
  */
 function morphTool() {
   if (!morphPair()) {
-    toast(`Morph turns one shape into another. ${state.objects.filter((o) => !isGroup(o)).length < 2
-      ? 'Add two shapes first.' : 'Select the shape that changes, then Ctrl+click the shape it turns into.'}`);
+    if (state.selection.map(nodeOf).some((n) => n && n.preset)) {
+      toast('A game effect cannot be morphed: the game plays it as it is. Select two shapes.');
+      return;
+    }
+    toast(`Morph turns one shape into another. ${state.objects.filter((o) => !isGroup(o) && !o.preset).length < 2
+      ? 'Add two shapes first.' : byFinger ? 'Switch on "Several" above the Scene list, tap the shape that changes, then the shape it turns into.' : 'Select the shape that changes, then Ctrl+click the shape it turns into.'}`);
     return;
   }
   $('#toast').hidden = true;
@@ -1986,6 +2210,10 @@ function chooseShape(id) {
   const key = node && node.shape !== 'point' ? node.keys[pick.index] : null;
   endPick();
   const def = SHAPE_BY_ID[id];
+  if (def) {
+    noteOwn('lately', id);
+    ownChanged();
+  }
   if (!key || !def) { addObject(id); return; }
   stopPlaying();
   key.form = { shape: id, count: def.count, params: defaultParams(id) };
@@ -2089,6 +2317,7 @@ function seek(time, tolerance = 0, exact = false) {
 /** Why no key can be added at the time marker, or '' when one can. */
 function noKeyReason(node) {
   if (!node) return state.selection.length > 1 ? 'A key belongs to one object or group. Select one, or group them first.' : 'Select an object or a group first: a key belongs to one of them.';
+  if (node.preset) return 'A game effect plays when the block is clicked, where it stands: it has no keys.';
   const { mark, local } = standOf(node);
   if (local < 0) return `${node.name} is not there yet at this time. Move the time marker to the right.`;
   if (local < MIN_KEY_GAP - 1e-9) return 'This is where it starts. Move the time marker to the right, to the moment it should be somewhere else.';
@@ -2193,13 +2422,15 @@ function renderTimeline() {
   const chosen = new Set(state.selection);
   const rows = tr.rows(true).map(({ node, depth }) => {
     const group = isGroup(node);
-    const { start } = tr.span(node);
-    const lasts = tr.onceOf(node);
+    // (one of the game's own effects is played at the click, whatever it or its groups say about time: its row says so)
+    const fx = !group && !!node.preset;
+    const start = fx ? 0 : tr.span(node).start;
+    const lasts = fx ? node.life / LIFE_PER_SECOND : tr.onceOf(node);
     const echoes = [];
-    for (let i = 1; i < node.repeat && i <= 24; i++) echoes.push(start + i * node.every);
+    for (let i = 1; !fx && i < node.repeat && i <= 24; i++) echoes.push(start + i * node.every);
     return {
-      id: node.id, name: node.name, depth, group, open: node.open !== false, hidden: tr.isHidden(node), selected: chosen.has(node.id),
-      start, end: start + lasts, lasts, keys: node.keys.map((k) => start + k.t), echoes,
+      id: node.id, name: node.name, depth, group, fx, open: node.open !== false, hidden: tr.isHidden(node), selected: chosen.has(node.id),
+      start, end: start + lasts, lasts, keys: fx ? [] : node.keys.map((k) => start + k.t), echoes,
       // the key under the time marker; close to a key counts, as no other key can be made there
       here: node.id === state.selected ? keyAt({ keys: node.keys, start: 0 }, standOf(node, tr).local, NEAR_KEY) : null,
       fadeIn: !group && node.fadeIn, fade: !group && node.fade,
@@ -2224,12 +2455,13 @@ function updateTimeBar() {
   $('#tl-del').disabled = !onKey;
   const ease = $('#tl-ease');
   if (document.activeElement !== ease) ease.value = onKey ? node.keys[mark.index].ease : state.ease;
-  let hint = 'Drag a bar to change when something appears. Click an object to make it move.';
+  let hint = `Drag a bar to change when something appears. ${byFinger ? 'Tap' : 'Click'} an object to make it move.`;
   if (state.selection.length > 1) hint = `${state.selection.length} selected. Group them (Ctrl+G) to move them as one.`;
   else if (node && state.pivot) hint = `Moving only the pivot of ${node.name}.`;
+  else if (node && node.preset) hint = `${node.name} is a game effect: the game plays it when the block is clicked. It cannot wait, move or repeat.`;
   else if (node && node.keys.length) hint = `${node.name}: ${placeHint(node)}`;
   else if (node && !reason) hint = `Press Add key, then move ${node.name}: that is where it will be at ${round(state.time, 2)} s.`;
-  else if (node) hint = `To make ${node.name} move: click a later time on the numbers, press Add key, move it.`;
+  else if (node) hint = `To make ${node.name} move: ${byFinger ? 'tap' : 'click'} a later time on the numbers, press Add key, move it.`;
   $('#tl-hint').textContent = hint;
   $('#tl-hint').title = hint;
   const label = $('#playing');
@@ -2297,7 +2529,7 @@ function renderExport(result) {
   const parts = result.parts;
   e.part = Math.min(e.part, parts.length - 1);
   const part = parts[e.part];
-  const empty = result.particles === 0;
+  const empty = result.particles === 0 && !result.effects;
   $('#ex-world').hidden = !world;
   $('#ex-code').value = empty ? '' : part.code;
   $('#ex-code').placeholder = 'Nothing to export yet. Add a particle or a shape first.';
@@ -2321,7 +2553,11 @@ function renderExport(result) {
   // much is on its way at the same moment, and fast: the game may show it a little out of step
   const rush = result.rush;
   const rushed = !!rush && rush.particles * rush.speed > RUSH;
-  if (!result.particles) say('The scene is empty. Add a particle or a shape first.', 'bad');
+  // (the game's own effects, js/presets.js: no particles of the studio's)
+  const effects = result.effects
+    ? `${plural(result.effects, 'game effect')}: the game plays ${result.effects === 1 ? 'it' : 'them'} at the click, in the box${result.effects === 1 ? '' : 'es'} the studio marks.` : '';
+  if (empty) say('The scene is empty. Add a particle or a shape first.', 'bad');
+  else if (!result.particles) say(effects);
   else {
     say(`${plural(result.particles, 'particle')}. They stay about ${round(result.seconds, 1)} seconds${world ? ', then they are drawn again' : ' after each click'}.`);
     if (result.particles > MANY_PARTICLES) say('That is a lot of particles at once and can lag slower devices. Bigger particles with a smaller "How many" look much the same; fewer keys and repeats help too.', 'warn');
@@ -2330,6 +2566,7 @@ function renderExport(result) {
     }
     if (!world && parts.length > 1) say(`This scene does not fit in one code block (16,000 characters), so it is split into ${parts.length}. Stack the code blocks on top of each other in order, block 1 at the bottom.${rush ? ' Things that move together stay in step best when they are in the same code block.' : ''}`, 'warn');
     if (world && part.chars > WORLD_CHARS) say(`This is longer than the ${WORLD_CHARS.toLocaleString('en')} characters World Code holds. Use fewer particles or coarser positions.`, 'bad');
+    if (effects) say(effects);
   }
   $('#ex-status').replaceChildren(...status);
 
@@ -2617,6 +2854,34 @@ function openExample(example) {
   toast(`${example.name}: press Play.${left}`);
 }
 
+/**
+ * A ready-made effect (js/ready.js) is dropped into the scene that is open: a group like any other,
+ * selected, standing on the code block. It is played at once, so that one sees what one got.
+ */
+function addReady(effect) {
+  const objects = readyObjects(effect.id);
+  if (!objects) return;
+  if (state.objects.length + objects.length > MAX_OBJECTS) {
+    toast(`A scene can hold ${MAX_OBJECTS} objects and groups: there is no room for ${effect.name}. Delete something first.`);
+    return;
+  }
+  stopPlaying();
+  endPick();
+  const [group] = objects;
+  const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - group.pos[i]) < 1e-6));
+  while (taken()) group.pos[0] += 4; // never hide a new thing inside an old one
+  group.name = uniqueName(state.objects, group.name);
+  state.objects.push(...objects);
+  state.time = 0;
+  state.selection = [group.id];
+  commit();
+  renderInspector();
+  refresh();
+  if (viewport) viewport.focus(allPoints());
+  togglePlay();
+  toast(`${group.name} is in your scene and plays now. It is a group: move, turn and resize it as one, or open it in Scene to change what is in it.`);
+}
+
 const saveFile = () => download(fileNameOf(current.name), JSON.stringify(fileData(), null, 1), 'application/json');
 
 /**
@@ -2870,18 +3135,37 @@ function bindExamples() {
     menu.hidden = true;
     button.setAttribute('aria-expanded', 'false');
   };
-  menu.replaceChildren(...EXAMPLES.map((example) => h('button', {
-    class: 'menu-item', role: 'menuitem', 'data-example': example.id,
-    onclick: () => { close(); openExample(example); },
-  }, h('b', {}, example.name), h('span', {}, example.about))));
+  // ready-made effects go into the scene that is open; the examples are scenes of their own
+  const chip = (effect) => {
+    const dot = h('i', { 'aria-hidden': 'true' });
+    dot.style.background = effect.color;
+    return h('button', {
+      class: 'menu-chip', role: 'menuitem', 'data-ready': effect.id, title: effect.about,
+      onclick: () => { close(); addReady(effect); },
+    }, dot, effect.name);
+  };
+  menu.replaceChildren(
+    h('h3', { class: 'menu-title' }, 'Add to your scene', h('span', {}, `${READY.length} ready-made effects`)),
+    h('div', { class: 'menu-grid' }, READY.map(chip)),
+    h('h3', { class: 'menu-title' }, 'Open as a new scene', h('span', {}, `${EXAMPLES.length} to take apart`)),
+    ...EXAMPLES.map((example) => h('button', {
+      class: 'menu-item', role: 'menuitem', 'data-example': example.id,
+      onclick: () => { close(); openExample(example); },
+    }, h('b', {}, example.name), h('span', {}, example.about))),
+  );
   button.onclick = () => {
     menu.hidden = !menu.hidden;
     button.setAttribute('aria-expanded', String(!menu.hidden));
     button.blur();
     // it hangs from the right end of the button; in a narrow window it is pushed back inside
-    menu.style.right = '0px';
-    const { left } = menu.getBoundingClientRect();
-    if (!menu.hidden && left < 8) menu.style.right = `${left - 8}px`;
+    menu.style.right = isSmall() ? '' : '0px';
+    // (on a small screen the bar it hangs from slides sideways: there the menu is laid over the page, under the bar)
+    menu.style.top = isSmall() ? `${Math.round(button.getBoundingClientRect().bottom + 6)}px` : '';
+    menu.style.maxHeight = '';
+    const { left, top } = menu.getBoundingClientRect();
+    if (!menu.hidden && !isSmall() && left < 8) menu.style.right = `${left - 8}px`;
+    // (and it ends above the lower edge of the window: what does not fit is reached by scrolling)
+    if (!menu.hidden) menu.style.maxHeight = `${Math.max(160, window.innerHeight - top - 8)}px`;
   };
   document.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !menu.contains(e.target) && e.target !== button) close();
@@ -2932,25 +3216,82 @@ const FOLD_FROM = 900; // a tab with more shapes than this shows the beginning o
 const FOUND_AT_ONCE = 200; // of what a search finds, so many at a time
 
 /**
- * The shape library: tabs, a search box and a grid of buttons. Inside a tab the
- * shapes stand under headings. Only the shapes on show are in the page; a button
- * is made the first time it is needed and kept, and its picture is drawn when it
- * first comes into view, so a long tab or a wide search stays quick.
+ * The tabs of the shape library in groups: a handful of buttons lead to all of
+ * them, and only the tabs of one group are on show. "Mine" holds what the
+ * visitor keeps (Favourites) and what was added last (Used lately): see
+ * OWN_TABS. Every tab of the library is in exactly one group (the tests check).
+ */
+const TAB_GROUPS = [
+  { id: 'mine', name: 'Mine', star: true, tabs: ['fav', 'lately'] },
+  { id: 'shapes', name: 'Shapes', tabs: ['basic', 'solid', 'curves', 'patterns', 'mandalas', 'effects'] },
+  { id: 'text', name: 'Text', tabs: ['letters', 'words', 'names', 'numbers'] },
+  { id: 'pictures', name: 'Pictures', tabs: ['symbols', 'faces', 'nature', 'animals', 'food', 'things', 'travel', 'costume'] },
+  { id: 'mixes', name: 'Mixes', tabs: ['pixel', 'combos', 'framed', 'decorated'] },
+  { id: 'worlds', name: 'Worlds', tabs: ['monsters', 'robots', 'space', 'buildings', 'sea'] },
+  { id: 'game', name: 'Game items', tabs: ['items', 'loot', 'gear', 'loot3d', 'gear3d'] },
+];
+/** A star, drawn (a letter of that look is not in every font). */
+function starIcon() {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [name, value] of [['class', 'star'], ['viewBox', '0 0 24 24'], ['width', '12'], ['height', '12'], ['aria-hidden', 'true']]) svg.setAttribute(name, value);
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('d', 'M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z');
+  svg.append(path);
+  return svg;
+}
+const FAV_MAX = 300; // so many shapes can be kept as favourites
+const LATELY_MAX = 32; // so many of the shapes that were added last are listed
+/** The two tabs of the visitor's own: a list of shape ids each, kept between visits. */
+const OWN_TABS = {
+  fav: { name: 'Favourites', key: 'picker.fav', most: FAV_MAX, empty: 'Nothing here yet. The star in the corner of a shape keeps it here: press it once more to let the shape go.' },
+  lately: { name: 'Used lately', key: 'picker.lately', most: LATELY_MAX, empty: 'The shapes you add are listed here, the last one first.' },
+};
+const ownList = (tab) => recalled(OWN_TABS[tab].key, []).filter((id) => typeof id === 'string').slice(0, OWN_TABS[tab].most);
+const isFavourite = (id) => ownList('fav').includes(id);
+/** A shape goes to the front of one of the visitor's lists (`on` false: out of it). */
+function noteOwn(tab, id, on = true) {
+  const list = ownList(tab).filter((other) => other !== id);
+  if (on) list.unshift(id);
+  keep(OWN_TABS[tab].key, list.slice(0, OWN_TABS[tab].most));
+}
+/** Told when a list of the visitor's own changes, so the picker shows it as it is now (set by bindShapePicker). */
+let ownChanged = () => {};
+/** The shape library is in sight for the first time: its buttons are made now (set by bindShapePicker). */
+let pickerShown = () => {};
+
+/**
+ * The shape library: groups of tabs, tabs, a search box and a grid of buttons.
+ * Inside a tab the shapes stand under headings. Only the shapes on show are in
+ * the page; a button is made the first time it is needed and kept, and its
+ * picture is drawn when it first comes into view, so a long tab or a wide
+ * search stays quick.
  *
- * The library has thousands of shapes. A big tab shows the first rows under
- * each heading with a "Show all" button, so that every heading of the tab is
- * in reach; a search shows what it found a few hundred at a time.
+ * The library has tens of thousands of shapes, in files that are worked out
+ * when they are needed (js/shapes.js). So nothing is made here before the Add
+ * part is opened; a tab is worked out when it is clicked; and the search is
+ * got ready in the background from then on, a little at a time.
+ *
+ * A big tab shows the first rows under each heading with a "Show all" button,
+ * so that every heading of the tab is in reach; a search shows what it found a
+ * few hundred at a time.
  */
 function bindShapePicker() {
   const search = $('#shape-search');
+  const groups = $('#shape-groups');
   const tabs = $('#shape-tabs');
   const grid = $('#shapes');
   const hint = $('#shape-note');
   const made = new Map();
   const blank = new Map(); // picture (canvas) -> its shape, until it is drawn
   const unfolded = new Set(); // 'tab/Heading': the headings that were opened with "Show all"
-  let tab = CATEGORIES[0].id;
+  const nameOf = (id) => (OWN_TABS[id] ? OWN_TABS[id].name : CATEGORIES.find((c) => c.id === id).name);
+  const groupOf = (id) => TAB_GROUPS.find((g) => g.tabs.includes(id));
+  let tab = recalled('picker.tab', 'basic');
+  if (!groupOf(tab)) tab = 'basic';
   let found = FOUND_AT_ONCE; // how many of the shapes a search found are on show
+  let awake = false; // the Add part has been opened: the buttons are there
 
   const draw = (canvas) => {
     const shape = blank.get(canvas);
@@ -2966,18 +3307,79 @@ function bindShapePicker() {
     ? new IntersectionObserver((seen) => { for (const e of seen) if (e.isIntersecting) draw(e.target); }, { root: grid, rootMargin: '260px 0px' })
     : null;
 
-  const button = (s) => {
+  const starOf = (cell) => cell.lastChild;
+  const setStar = (cell, on) => {
+    const star = starOf(cell);
+    star.setAttribute('aria-pressed', String(on));
+    star.title = on ? 'Take out of Favourites' : 'Keep in Favourites (key *)';
+  };
+  const toggleFavourite = (s) => {
+    const on = !isFavourite(s.id);
+    noteOwn('fav', s.id, on);
+    if (made.has(s.id)) setStar(made.get(s.id), on);
+    if (tab === 'fav' && !search.value.trim()) show(); // (the list on show is the one that changed)
+  };
+
+  /** A shape's place in the grid: the button that adds it, and in its corner the star that keeps it. */
+  const cell = (s) => {
     if (!made.has(s.id)) {
       const picture = h('canvas', { width: 88, height: 88 });
-      made.set(s.id, h('button', {
+      const add = h('button', {
         title: s.name, 'aria-label': `Add ${s.name}`, 'data-shape': s.id,
         onclick: () => chooseShape(s.id),
-      }, picture, h('span', {}, shapeCaption(s)))); // (a long word in it breaks where it reads well)
+      }, picture, h('span', {}, shapeCaption(s))); // (a long word in it breaks where it reads well)
+      // (the star is clicked, or pressed with the key * on the shape: the Tab key goes from shape to shape)
+      const star = h('button', { class: 'shape-star', type: 'button', tabindex: '-1', 'aria-label': `${s.name}: a favourite`, onclick: () => toggleFavourite(s) }, starIcon());
+      made.set(s.id, h('div', { class: 'shape-cell' }, add, star));
       blank.set(picture, s);
       if (watch) watch.observe(picture);
       else draw(picture);
     }
-    return made.get(s.id);
+    const it = made.get(s.id);
+    setStar(it, isFavourite(s.id));
+    return it;
+  };
+
+  /** The shapes of the tab that is open: of a tab of the library, or of one of the visitor's own lists. */
+  const shapesOfTab = () => (OWN_TABS[tab] ? ownList(tab).map((id) => SHAPE_BY_ID[id]).filter(Boolean) : shapesIn(tab));
+
+  // Getting the search ready: the files of the library one after the other, then what the search looks at
+  // (prepareSearch in js/shapes.js). It starts when the page has come up and goes on while the page has
+  // nothing else to do, a piece at a time. When something was typed in the meantime, the rest is done at once,
+  // some pieces at a go with a breath between them, and then the answer is shown.
+  const whenIdle = window.requestIdleCallback ? (act) => window.requestIdleCallback(act, { timeout: 1000 }) : (act) => setTimeout(act, 60);
+  let coming = 0; // the piece that is on its way (0: none)
+  let pieces = 0;
+  let hurry = false; // somebody typed and waits
+  const piece = (rest) => {
+    // somebody waits: pieces for a twelfth of a second, then a breath. Nobody does: as long as the page has nothing else to do.
+    const until = performance.now() + (hurry ? 80 : 0);
+    let more = prepareSearch();
+    while (more && (hurry ? performance.now() < until : rest && rest.timeRemaining() > 12)) more = prepareSearch();
+    if (more) getReady();
+    else if (hurry && awake && search.value.trim()) show();
+  };
+  const getReady = (now = false) => {
+    if (searchReady()) return;
+    if (now && !hurry) {
+      hurry = true;
+      coming = 0; // (the piece that waits for a quiet moment is not waited for)
+    }
+    if (coming) return;
+    const mine = ++pieces;
+    coming = mine;
+    const go = (rest) => {
+      if (coming !== mine) return;
+      coming = 0;
+      piece(rest && typeof rest.timeRemaining === 'function' ? rest : null);
+    };
+    if (hurry) setTimeout(go, 0);
+    else whenIdle(go);
+  };
+
+  const wait = (text) => {
+    grid.replaceChildren(h('p', { class: 'shape-wait muted', role: 'status' }, text));
+    grid.scrollTop = 0;
   };
 
   /**
@@ -2985,20 +3387,51 @@ function bindShapePicker() {
    * stays scrolled to where it is, and that shape is where the keyboard is (the button that was pressed is gone).
    */
   const show = (next = null) => {
+    if (!awake) return;
     const stay = !!next;
     const typed = search.value.trim();
-    const list = typed ? searchShapes(typed) : SHAPES.filter((s) => s.cat === tab);
+    const group = groupOf(tab);
+    if (!typed) group.last = tab; // (a click on the group comes back to this tab)
+    for (const b of groups.children) {
+      const on = !typed && b.dataset.group === group.id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    if (tabs.dataset.group !== group.id) {
+      tabs.dataset.group = group.id;
+      tabs.replaceChildren(...group.tabs.map((id) => h('button', {
+        'data-tab': id, title: OWN_TABS[id] ? OWN_TABS[id].name : `${CATEGORIES.find((c) => c.id === id).size} shapes`,
+        onclick: () => { tab = id; keep('picker.tab', id); search.value = ''; show(); },
+      }, nameOf(id))));
+    }
     for (const b of tabs.children) {
       const on = !typed && b.dataset.tab === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
+    hint.hidden = !typed;
+    // What is not worked out yet is worked out first, with a word in the grid meanwhile (a big tab takes a moment).
+    if (typed && !searchReady()) {
+      hint.textContent = `Looking through ${SHAPE_TOTAL} shapes\u2026`;
+      wait('One moment: the shapes are being got ready.');
+      measureAddPart();
+      getReady(true);
+      return;
+    }
+    if (!typed && !OWN_TABS[tab] && !tabReady(tab)) {
+      wait(`${nameOf(tab)}: one moment\u2026`);
+      measureAddPart();
+      const asked = tab;
+      setTimeout(() => { shapesIn(asked); if (tab === asked && !search.value.trim()) show(); }, 20);
+      return;
+    }
+    const list = typed ? searchShapes(typed) : shapesOfTab();
     const at = grid.scrollTop;
     const cells = [];
     let shown = 0;
     const add = (s) => {
-      const b = button(s);
-      if (shown++ < SHOWN_AT_ONCE) draw(b.firstChild); // what is in view at once has its picture straight away
+      const b = cell(s);
+      if (shown++ < SHOWN_AT_ONCE) draw(b.firstChild.firstChild); // what is in view at once has its picture straight away
       cells.push(b);
     };
     const more = (label, title, act) => h('button', { class: 'shape-more', title, onclick: act }, label);
@@ -3009,8 +3442,12 @@ function bindShapePicker() {
         const first = list[found];
         cells.push(more(`Show ${some} more`, `${list.length - found} more shapes were found`, () => { found += FOUND_AT_ONCE; show(first); }));
       }
+    } else if (OWN_TABS[tab]) {
+      list.forEach(add);
+      // (a finger cannot point without pressing: there every shape shows its star)
+      if (!list.length) cells.push(h('p', { class: 'shape-wait muted' }, tab === 'fav' && byFinger ? 'Nothing here yet. Tap the star in the corner of a shape: it is kept here.' : OWN_TABS[tab].empty));
     } else {
-      // in a tab, a heading stands before the first shape of each kind (SHAPES is in that order)
+      // in a tab, a heading stands before the first shape of each kind (shapesIn gives them in that order)
       const kinds = [];
       for (const s of list) {
         if (!kinds.length || kinds[kinds.length - 1].name !== (s.sub || '')) kinds.push({ name: s.sub || '', shapes: [] });
@@ -3033,27 +3470,34 @@ function bindShapePicker() {
     }
     grid.replaceChildren(...cells);
     grid.scrollTop = stay ? at : 0;
-    if (next && made.has(next.id)) made.get(next.id).focus({ preventScroll: true });
-    hint.hidden = !typed;
+    if (next && made.has(next.id)) made.get(next.id).firstChild.focus({ preventScroll: true });
     if (typed) {
       hint.textContent = list.length
-        ? `${list.length} of ${SHAPES.length} shapes. Enter adds the first one.`
+        ? `${list.length} of ${SHAPE_TOTAL} shapes. Enter adds the first one.`
         : `No shape matches \u201c${typed.slice(0, 30)}\u201d. Try a shorter word or pick a kind above.`;
     }
     measureAddPart(); // (the note takes room, or gives it back)
   };
 
-  tabs.replaceChildren(...CATEGORIES.map((c) => {
-    const size = SHAPES.filter((s) => s.cat === c.id).length;
-    return h('button', {
-      'data-tab': c.id, title: `${size} shapes`,
-      onclick: () => { tab = c.id; search.value = ''; show(); },
-    }, c.name);
+  groups.replaceChildren(...TAB_GROUPS.map((g) => {
+    const button = h('button', {
+      'data-group': g.id, title: g.tabs.map(nameOf).join(', '),
+      onclick: () => {
+        // back to the tab of that group that was open last, else to its first one
+        if (groupOf(tab) !== g || search.value.trim()) tab = g.last || g.tabs[0];
+        keep('picker.tab', tab);
+        search.value = '';
+        show();
+      },
+    }, g.star ? starIcon() : null, g.name);
+    return button;
   }));
-  search.placeholder = `Search ${SHAPES.length} shapes`;
+  search.placeholder = `Search ${SHAPE_TOTAL} shapes`;
   search.oninput = () => { found = FOUND_AT_ONCE; show(); };
+  search.onfocus = () => getReady(); // (whoever clicks into the box is about to type)
   search.onkeydown = (e) => {
     if (e.key === 'Enter') {
+      if (!searchReady()) return; // (the answer is on its way: Enter on it adds the first one)
       const first = searchShapes(search.value)[0];
       if (first) chooseShape(first.id);
     } else if (e.key === 'Escape' && search.value) {
@@ -3061,12 +3505,116 @@ function bindShapePicker() {
       show();
     }
   };
-  show();
-  // The search gets ready while the page has nothing else to do, a few thousand shapes at a time:
-  // the first letter that is typed is then answered at once.
-  const whenIdle = window.requestIdleCallback ? (act) => window.requestIdleCallback(act) : (act) => setTimeout(act, 60);
-  const getReady = () => { if (prepareSearch()) whenIdle(getReady); };
-  whenIdle(getReady);
+  // the key * on a shape keeps it, or lets it go (its star is not a stop of the Tab key)
+  grid.addEventListener('keydown', (e) => {
+    const on = e.key === '*' && e.target instanceof Element ? e.target.closest('button[data-shape]') : null;
+    if (!on) return;
+    e.preventDefault();
+    toggleFavourite(SHAPE_BY_ID[on.dataset.shape]);
+  });
+  bindShapePeek(grid);
+
+  ownChanged = () => { if (awake && OWN_TABS[tab] && !search.value.trim()) show(); };
+  pickerShown = () => {
+    if (awake) return;
+    awake = true;
+    show();
+  };
+  // (a moment after the page has come up: the first look belongs to the scene)
+  setTimeout(getReady, 400);
+}
+
+const PEEK_AFTER = 350; // milliseconds the mouse rests on a shape before its big picture comes
+const PEEK_SIZE = 220;
+
+/**
+ * The big picture of a shape: it comes next to the panel when the mouse rests
+ * on a shape's button, and a shape in 3D turns in it, so that things that look
+ * alike in the small pictures (a sword and a key, seen from the side) can be
+ * told apart before they are added.
+ */
+function bindShapePeek(grid) {
+  const peek = $('#shape-peek');
+  const canvas = peek.querySelector('canvas');
+  const name = $('#shape-peek-name');
+  const where = $('#shape-peek-where');
+  let timer = 0;
+  let frame = 0;
+  let on = null; // the shape on show
+
+  const paint = (shape, angle) => {
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.round(PEEK_SIZE * scale);
+    if (canvas.width !== px) canvas.width = canvas.height = px;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, px, px);
+    const pts = shapePoints(shape.id, shape.count, defaultParams(shape.id));
+    const solid = shape.group === 'solid';
+    const drop = shape.drop || 0;
+    const rise = shape.rise || 0;
+    const reach = (px * (solid ? 0.33 : 0.42)) / (1 + (drop + rise) / 2);
+    const dy = shape.id === 'dome' ? 0.35 : (rise - drop) / 2;
+    const [cy, sy, cx, sx] = [Math.cos(angle), Math.sin(angle), Math.cos(0.4), Math.sin(0.4)];
+    const dots = pts.map(([x0, y0, z0]) => {
+      if (!solid) return [x0, y0, 0];
+      const x1 = x0 * cy + z0 * sy;
+      const z1 = -x0 * sy + z0 * cy;
+      return [x1, y0 * cx - z1 * sx, y0 * sx + z1 * cx];
+    });
+    if (solid) dots.sort((a, b) => a[2] - b[2]); // the far ones first: the near ones are drawn over them
+    const dot = (pts.length > 110 ? 3 : pts.length > 60 ? 4 : 5) * scale;
+    for (const [x, y, z] of dots) {
+      // what is further away is smaller and darker
+      const near = solid ? Math.max(0, Math.min(1, 0.5 + z / 2.4)) : 1;
+      const size = dot * (0.7 + 0.5 * near);
+      const light = Math.round(120 + 135 * near);
+      ctx.fillStyle = `rgb(${light}, ${Math.min(255, light + 4)}, ${Math.min(255, light + 13)})`;
+      ctx.fillRect(Math.round(px / 2 + x * reach - size / 2), Math.round(px / 2 - (y - dy) * reach - size / 2), Math.ceil(size), Math.ceil(size));
+    }
+  };
+
+  const hide = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    on = null;
+    peek.hidden = true;
+  };
+  const showFor = (button) => {
+    const shape = SHAPE_BY_ID[button.dataset.shape];
+    if (!shape || isSmall()) return;
+    on = shape;
+    const tab = CATEGORIES.find((c) => c.id === shape.cat);
+    name.textContent = `${shape.name} \u00b7 ${shape.count} particles`;
+    where.textContent = `${tab ? tab.name : ''}${shape.sub ? ` \u203a ${shape.sub}` : ''}${shape.group === 'solid' ? ' \u00b7 in 3D' : ''}`;
+    peek.hidden = false;
+    // next to the panel, level with the button, and all of it inside the window
+    const panel = $('#left').getBoundingClientRect();
+    const at = button.getBoundingClientRect();
+    const high = peek.offsetHeight;
+    peek.style.left = `${Math.round(panel.right + 10)}px`;
+    peek.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - high - 8, at.top + at.height / 2 - high / 2)))}px`;
+    const started = performance.now();
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const turn = (now) => {
+      if (on !== shape) return;
+      paint(shape, 0.6 + (still ? 0 : (now - started) / 1000) * 0.9);
+      if (shape.group === 'solid' && !still) frame = requestAnimationFrame(turn);
+    };
+    turn(started);
+  };
+
+  grid.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch' || !(e.target instanceof Element)) return;
+    const button = e.target.closest('button[data-shape]');
+    if (!button) { hide(); return; }
+    if (on && on.id === button.dataset.shape) return;
+    hide();
+    timer = setTimeout(() => showFor(button), PEEK_AFTER);
+  });
+  grid.addEventListener('pointerleave', hide);
+  grid.addEventListener('pointerdown', hide);
+  grid.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('blur', hide);
 }
 
 function bindTimeline() {
@@ -3081,14 +3629,14 @@ function bindTimeline() {
     fold: toggleFold,
     start: (id, seconds, done) => {
       const o = nodeOf(id);
-      if (!o) return;
+      if (!o || o.preset) return; // (one of the game's own effects plays at the click: it cannot wait)
       // (in a group it counts from the moment the group starts, and cannot start before it)
       if (!done) o.start = round(Math.min(MAX_START, Math.max(0, seconds - tree().originOf(o))), 3);
       changed(done);
     },
     end: (id, seconds, done) => {
       const o = nodeOf(id);
-      if (!o || isGroup(o)) return;
+      if (!o || isGroup(o) || o.preset) return;
       if (!done) o.life = Math.min(1000, Math.max(0.05, round((seconds - tree().span(o).start) * LIFE_PER_SECOND, 3)));
       changed(done);
     },
@@ -3168,9 +3716,33 @@ function applyPanels() {
     }
     $(panel.button).setAttribute('aria-pressed', String(on));
   }
-  // nothing open: on a small screen the 3D view takes the whole height
   document.body.classList.toggle('bare', !PANELS.some((p) => shown[p.id]));
+  // (a part that slides up on a small screen leaves little of the 3D view: the line about fingers goes)
+  document.body.classList.toggle('sheet', PANELS.some((p) => p.id !== 'timeline' && shown[p.id]));
+  if (!shown.scene) setSeveral(false); // (its switch is out of sight: it would add to the selection unseen)
+  if (shown.add) pickerShown(); // (the shape library is made when it is first looked at)
   measureAddPart();
+}
+
+/** A window so high has room for the timeline and one more part, also where it is narrow (a tablet held upright). */
+const ROOMY = 900;
+
+/**
+ * A small screen has room for the 3D view and one part: Add, Scene or Settings, which slide up under the
+ * 3D view. The timeline is shut as well, unless the window is high enough for both.
+ * `keepOpen`: the part that stays; without it, the first one that is open.
+ */
+function onePanel(keepOpen = null) {
+  if (!isSmall()) return;
+  const slides = (id) => id !== 'timeline';
+  const open = PANELS.filter((p) => shown[p.id]);
+  const stays = keepOpen || (open.find((p) => slides(p.id)) || open[0] || {}).id;
+  for (const panel of open) {
+    if (panel.id === stays) continue;
+    if (slides(panel.id) !== slides(stays) && window.innerHeight >= ROOMY) continue; // the timeline and one part: both fit
+    shown[panel.id] = false;
+    keep(`panel.${panel.id}`, false);
+  }
 }
 
 /**
@@ -3194,14 +3766,15 @@ function showPanel(id, on = !shown[id]) {
   if (!panel || shown[id] === on) return;
   shown[id] = on;
   keep(`panel.${id}`, on);
+  if (on) onePanel(id);
   applyPanels();
   if (id === 'timeline') keyPressed = false; // (Delete is for what can be seen: not for a key clicked before the timeline went)
   if (!on) return;
   // what could not be laid out while it was out of sight
   if (id === 'timeline' && timeline) timeline.reveal();
   if (id === 'scene') showSelectedRow();
-  // one column on a small screen: the part that opened may be below the edge
-  if (isSmall()) $(panel.el).scrollIntoView({ block: 'nearest' });
+  // a small screen: the part slides up from its top, whatever it was scrolled to before
+  if (isSmall()) $(panel.within || panel.el).scrollTop = 0;
 }
 
 /**
@@ -3222,12 +3795,191 @@ function bindPanels() {
     const head = panel.within ? $(panel.el).querySelector('.cat-head') : null;
     if (head) head.onclick = () => showPanel(panel.id, false);
   }
+  onePanel();
   applyPanels();
+  // the window gets as narrow as a phone (or a phone is turned): one part at a time from then on
+  window.matchMedia('(max-width: 900px)').addEventListener('change', () => { onePanel(); applyPanels(); });
+  $('#several').onclick = () => {
+    setSeveral(!several);
+    $('#several').blur();
+    if (several) toast('Several: every tap, in the list or in the 3D view, adds to what is selected. Tap one again to take it out.');
+  };
+  pointerIs(byFinger);
+  // (a laptop with a touch screen has both: the page speaks of what was used last)
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && !byFinger) pointerIs(true);
+    else if (e.pointerType === 'mouse' && byFinger) pointerIs(false);
+  }, { capture: true, passive: true });
+}
+
+/** Switch "Several" on or off. */
+function setSeveral(on) {
+  several = !!on;
+  $('#several').setAttribute('aria-pressed', String(several));
+}
+
+/**
+ * What points: a finger or a mouse. The line in the corner of the 3D view says what each does, and the switch
+ * "Several" is there for fingers. (Nothing else is drawn again here: a button that is being pressed stays.)
+ */
+function pointerIs(finger) {
+  byFinger = finger;
+  document.body.classList.toggle('touch', finger);
+  $('#hint').replaceChildren(...(finger
+    ? ['One finger turns the view \u00b7 two fingers slide and zoom \u00b7 tap to select']
+    : ['Drag to look around \u00b7 right-drag to slide \u00b7 wheel to zoom \u00b7 click to select', h('span', { class: 'hint-more' }, ' \u00b7 Ctrl+click for several')]));
+  if (!finger) setSeveral(false);
+}
+
+/** What the list in the About window is about. A new one puts the dot on the "?" until the window was opened. */
+const NEWS = '2026-12';
+
+/** The "?" at the end of the top bar: what is new, where to report a problem, and which version this is. */
+function bindAbout() {
+  const button = $('#about');
+  const dialog = $('#about-dialog');
+  button.classList.toggle('has-news', recalled('news.seen', '') !== NEWS);
+  button.onclick = () => {
+    keep('news.seen', NEWS);
+    button.classList.remove('has-news');
+    dialog.showModal();
+    button.blur();
+    // which version the page is: the page on the web carries it (a copy opened from a folder has none)
+    const mine = /var mine = '([0-9a-f]{12})'/.exec(($('#newest') || {}).textContent || '');
+    $('#about-version').textContent = mine ? `Version ${mine[1]}.` : '';
+  };
+}
+
+/** The longest side a picture is read at: a bigger one is made smaller first (it ends up as a few dozen dots anyway). */
+const PICTURE_READ = 1024;
+
+/** The dots of a picture file: { width, height, data }, four numbers a dot. Fails when the browser cannot read the file as a picture. */
+async function pictureDots(file) {
+  let image;
+  let [width, height] = [0, 0];
+  try {
+    image = await createImageBitmap(file);
+    [width, height] = [image.width, image.height];
+  } catch {
+    // (a browser without it, or a kind of picture it does not take that way)
+    image = await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('not a picture')); };
+      img.src = url;
+    });
+    [width, height] = [image.naturalWidth, image.naturalHeight];
+  }
+  if (!(width > 0 && height > 0)) throw new Error('an empty picture');
+  const shrink = Math.min(1, PICTURE_READ / Math.max(width, height));
+  const canvas = h('canvas', { width: Math.max(1, Math.round(width * shrink)), height: Math.max(1, Math.round(height * shrink)) });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = shrink < 1;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (image.close) image.close();
+  return { width: canvas.width, height: canvas.height, data: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
+/**
+ * "+ A picture" in Add: a picture file becomes a group with an object of loose
+ * points for every colour (js/picture.js). A window shows it as it will be
+ * built; how many dots across and how many colours can be chosen there.
+ */
+function bindPicture() {
+  const dialog = $('#picture-dialog');
+  const file = $('#picture-file');
+  const [size, colours, background, says, preview, add] = ['#picture-size', '#picture-colours', '#picture-background', '#picture-says', '#picture-preview', '#picture-add'].map($);
+  let source = null; // { name, picture } : the file's name and its dots, at the size it was made (pixel art that was blown up: small again)
+  let reduced = null; // what "Add to the scene" builds: see reducePicture
+
+  const show = () => {
+    const small = shrinkPicture(source.picture, Number(size.value));
+    reduced = reducePicture(small, { colours: Number(colours.value), background: background.checked });
+    // the picture: every dot a square, in the middle of the window's own picture
+    const ctx = preview.getContext('2d');
+    ctx.clearRect(0, 0, preview.width, preview.height);
+    const cell = Math.max(1, Math.floor(Math.min(preview.width / reduced.width, preview.height / reduced.height)));
+    const [left, top] = [Math.floor((preview.width - cell * reduced.width) / 2), Math.floor((preview.height - cell * reduced.height) / 2)];
+    reduced.cells.forEach((n, i) => {
+      if (n < 0) return;
+      ctx.fillStyle = reduced.palette[n];
+      ctx.fillRect(left + (i % reduced.width) * cell, top + Math.floor(i / reduced.width) * cell, cell, cell);
+    });
+    const { wide, high } = pictureSize(reduced);
+    const blocks = (v) => String(round(v, 1));
+    says.textContent = !reduced.count ? 'Nothing is left of it. Untick "leave out the background".'
+      : `${reduced.count} particle${reduced.count === 1 ? '' : 's'} in ${reduced.palette.length} colour${reduced.palette.length === 1 ? '' : 's'}. `
+        + `In the game it is ${blocks(wide)} blocks wide and ${blocks(high)} high.`
+        + (reduced.count > MANY_DOTS ? ' That is a lot of particles at once and can lag slower devices: fewer dots across make it lighter.' : '');
+    says.classList.toggle('warn', !reduced.count || reduced.count > MANY_DOTS);
+    add.disabled = !reduced.count;
+  };
+
+  const take = async (chosen) => {
+    let picture;
+    try {
+      picture = await pictureDots(chosen);
+    } catch {
+      toast('That file is not a picture the browser can read. Try a PNG or a JPG.', 'warn');
+      return;
+    }
+    // pixel art that was saved large is made of squares: back to one dot for each
+    const block = blockSize(picture);
+    if (block > 1) picture = shrinkPicture(picture, Math.max(picture.width, picture.height) / block);
+    source = { name: pictureName(chosen.name), picture };
+    const longer = Math.max(picture.width, picture.height);
+    // as many dots as it has, when those are few; else a choice of sizes
+    const sizes = PICTURE_SIZES.filter((n) => n < longer);
+    if (longer <= 64) sizes.push(longer);
+    size.replaceChildren(...sizes.map((n) => h('option', { value: n }, n === longer ? `${n} (as it is)` : String(n))));
+    size.value = String(longer <= 48 ? longer : 24);
+    colours.replaceChildren(...PICTURE_COLOURS.map((n) => h('option', { value: n }, `up to ${n}`)));
+    colours.value = '8';
+    background.checked = hasBackground(shrinkPicture(picture, Number(size.value)));
+    $('#picture-title').textContent = `A picture becomes particles: ${source.name}`;
+    if (!dialog.open) dialog.showModal();
+    show();
+  };
+
+  const choose = () => {
+    file.value = ''; // (the same file again is a choice too)
+    file.click();
+  };
+  $('#add-picture').onclick = () => { choose(); $('#add-picture').blur(); };
+  $('#picture-other').onclick = choose;
+  file.onchange = () => { if (file.files && file.files[0]) take(file.files[0]); };
+  for (const control of [size, colours, background]) control.onchange = () => { if (source) show(); };
+  add.onclick = () => {
+    if (!source || !reduced || !reduced.count) return;
+    stopPlaying();
+    endPick();
+    const made = pictureObjects(reduced, { name: source.name });
+    const [group] = made.objects;
+    const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - group.pos[i]) < 1e-6));
+    while (taken()) group.pos[0] += 2.5; // never hide a new thing inside an old one
+    for (const obj of made.objects) {
+      obj.name = uniqueName(state.objects, obj.name);
+      state.objects.push(obj);
+    }
+    state.time = 0;
+    state.selection = [group.id];
+    dialog.close();
+    commit();
+    renderInspector();
+    refresh();
+    if (viewport) viewport.focus(allPoints());
+    const parts = made.objects.length - 1;
+    toast(`"${group.name}" is a group of ${parts} object${parts === 1 ? '' : 's'}, one for each colour. Move, turn and resize the group; open it in Scene to change a colour.`);
+  };
 }
 
 function bindUi() {
   bindPanels();
   bindShapePicker();
+  bindAbout();
+  bindPicture();
   const closeExamples = bindExamples();
   $('#add-point').onclick = () => addObject('point');
   $('#undo').onclick = undo;
@@ -3238,6 +3990,8 @@ function bindUi() {
   $('#studio').onclick = () => { studioTool(); $('#studio').blur(); };
   $('#morph').onclick = () => { morphTool(); $('#morph').blur(); };
   $('#add-draw').onclick = drawShape;
+  $('#add-text').onclick = writeText;
+  $('#add-effect').onclick = addEffect;
   $('#pick-cancel').onclick = endPick;
   codeWindow = createCodeWindow({
     code: () => state.code,
@@ -3406,7 +4160,7 @@ async function start() {
 
   try {
     viewport = createViewport($('#view'), images, TEXTURES, {
-      onPick: pick,
+      onPick: (id, how = {}) => pick(id, { ...how, add: !!how.add || several }),
       // Only what the drag changes is written. (The angles the handles report are
       // the same rotation, but not the same numbers: a typed 360 would come back as 0.)
       onTransform: (t) => edit((o) => setPose(o, (k) => {

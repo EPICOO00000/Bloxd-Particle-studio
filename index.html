@@ -6,8 +6,25 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=cdbdf715">
+<link rel="stylesheet" href="css/style.css?v=f5db043d">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
+<!--
+  The card that Discord and other chats show for a link to the page: a title, a line of words and a picture.
+  Whoever reads this does not run the page, and does not see what follows a "#": the card is the same for
+  every share link. The addresses are whole ones (a card cannot follow "docs/card.png").
+-->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bloxd Particle Studio">
+<meta property="og:title" content="Bloxd Particle Studio: draw with particles in 3D">
+<meta property="og:description" content="Shapes, text, pictures and effects that move, made of particles. Then copy the code into your Bloxd world. Free, in your browser: nothing to install, no account.">
+<meta property="og:url" content="https://epicoo00000.github.io/Bloxd-Particle-studio/">
+<meta property="og:image" content="https://epicoo00000.github.io/Bloxd-Particle-studio/docs/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dragon made of particles breathes fire in Bloxd Particle Studio.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#4f94f1">
 <!--
   Every script is asked for with its version in its address. A browser keeps the files of a page
   for some minutes: without the versions, a reload after an update runs the new page with old scripts.
@@ -15,80 +32,85 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=7c7c2887",
+  "./js/app.js": "./js/app.js?v=c9d413c9",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
-  "./js/codegen.js": "./js/codegen.js?v=8bcb01b8",
+  "./js/codegen.js": "./js/codegen.js?v=6328202a",
   "./js/deform.js": "./js/deform.js?v=b3e5a862",
-  "./js/edits.js": "./js/edits.js?v=69b9b8a8",
+  "./js/edits.js": "./js/edits.js?v=bbd5dad6",
   "./js/examples-data.js": "./js/examples-data.js?v=724fab64",
-  "./js/forms.js": "./js/forms.js?v=abc447c4",
+  "./js/forms.js": "./js/forms.js?v=7c6e71da",
   "./js/library-ui.js": "./js/library-ui.js?v=6c527da0",
   "./js/library.js": "./js/library.js?v=b7431bd2",
   "./js/morph.js": "./js/morph.js?v=d764243e",
   "./js/motion.js": "./js/motion.js?v=ac0014b8",
   "./js/moves.js": "./js/moves.js?v=65b3b429",
   "./js/nodes.js": "./js/nodes.js?v=b894d335",
-  "./js/scene.js": "./js/scene.js?v=a2193768",
-  "./js/shape-build.js": "./js/shape-build.js?v=07688cf6",
-  "./js/shape-kit.js": "./js/shape-kit.js?v=9baf0241",
+  "./js/picture.js": "./js/picture.js?v=eb4b5564",
+  "./js/presets.js": "./js/presets.js?v=eef1f35f",
+  "./js/ready.js": "./js/ready.js?v=5d61fd2d",
+  "./js/scene.js": "./js/scene.js?v=86f500d2",
+  "./js/shades.js": "./js/shades.js?v=4f432ec7",
+  "./js/shape-build.js": "./js/shape-build.js?v=85556960",
+  "./js/shape-kit.js": "./js/shape-kit.js?v=2546791d",
   "./js/shape-mix.js": "./js/shape-mix.js?v=3f746196",
-  "./js/shapes-badges.js": "./js/shapes-badges.js?v=3fb96e9d",
-  "./js/shapes-bent.js": "./js/shapes-bent.js?v=b93445a1",
-  "./js/shapes-buildings.js": "./js/shapes-buildings.js?v=4e2412e1",
-  "./js/shapes-combos.js": "./js/shapes-combos.js?v=60dc641f",
-  "./js/shapes-cosmos.js": "./js/shapes-cosmos.js?v=e6292ca5",
-  "./js/shapes-count.js": "./js/shapes-count.js?v=a4a8d5f0",
-  "./js/shapes-curves.js": "./js/shapes-curves.js?v=3ea7d503",
-  "./js/shapes-effects.js": "./js/shapes-effects.js?v=0385b511",
-  "./js/shapes-emblems.js": "./js/shapes-emblems.js?v=af9372fd",
-  "./js/shapes-extra.js": "./js/shapes-extra.js?v=12813905",
-  "./js/shapes-famous.js": "./js/shapes-famous.js?v=de31321b",
-  "./js/shapes-flat.js": "./js/shapes-flat.js?v=8c4c65d9",
-  "./js/shapes-forms.js": "./js/shapes-forms.js?v=2c89112a",
-  "./js/shapes-framed.js": "./js/shapes-framed.js?v=55704ba5",
-  "./js/shapes-gear.js": "./js/shapes-gear.js?v=518bf400",
-  "./js/shapes-gear3d.js": "./js/shapes-gear3d.js?v=eb73655c",
-  "./js/shapes-geo.js": "./js/shapes-geo.js?v=18acba7d",
-  "./js/shapes-goods.js": "./js/shapes-goods.js?v=d59fbc0e",
-  "./js/shapes-icons.js": "./js/shapes-icons.js?v=94ad530d",
-  "./js/shapes-items.js": "./js/shapes-items.js?v=984b631b",
-  "./js/shapes-labels.js": "./js/shapes-labels.js?v=58157431",
-  "./js/shapes-living.js": "./js/shapes-living.js?v=96d8f550",
-  "./js/shapes-loot.js": "./js/shapes-loot.js?v=c896bc0e",
-  "./js/shapes-loot3d.js": "./js/shapes-loot3d.js?v=69b88a8b",
-  "./js/shapes-magic.js": "./js/shapes-magic.js?v=4d5f20ec",
-  "./js/shapes-mandalas.js": "./js/shapes-mandalas.js?v=cf8193f4",
-  "./js/shapes-marks.js": "./js/shapes-marks.js?v=32579b50",
-  "./js/shapes-models.js": "./js/shapes-models.js?v=00bbd5a9",
-  "./js/shapes-monsters.js": "./js/shapes-monsters.js?v=a978d12a",
-  "./js/shapes-names.js": "./js/shapes-names.js?v=12db0f5f",
-  "./js/shapes-numbers.js": "./js/shapes-numbers.js?v=6ddf4750",
-  "./js/shapes-ornaments.js": "./js/shapes-ornaments.js?v=c52304ca",
-  "./js/shapes-outdoors.js": "./js/shapes-outdoors.js?v=231a866b",
-  "./js/shapes-pixel.js": "./js/shapes-pixel.js?v=48cbcd50",
-  "./js/shapes-pixel2.js": "./js/shapes-pixel2.js?v=418b654b",
-  "./js/shapes-pixel3.js": "./js/shapes-pixel3.js?v=0350d1cf",
-  "./js/shapes-robots.js": "./js/shapes-robots.js?v=0e8681d5",
-  "./js/shapes-scripts.js": "./js/shapes-scripts.js?v=a93677a7",
-  "./js/shapes-sea.js": "./js/shapes-sea.js?v=ef445778",
-  "./js/shapes-signs.js": "./js/shapes-signs.js?v=11c7cc7c",
-  "./js/shapes-solid.js": "./js/shapes-solid.js?v=31dec678",
-  "./js/shapes-solids2.js": "./js/shapes-solids2.js?v=5e674f42",
-  "./js/shapes-space.js": "./js/shapes-space.js?v=81225bb9",
-  "./js/shapes-spiro.js": "./js/shapes-spiro.js?v=dc34cf5f",
-  "./js/shapes-sprites.js": "./js/shapes-sprites.js?v=adac751e",
-  "./js/shapes-stuff.js": "./js/shapes-stuff.js?v=1419ae59",
-  "./js/shapes-text.js": "./js/shapes-text.js?v=2a8a45a4",
-  "./js/shapes-vocab.js": "./js/shapes-vocab.js?v=2e2ec5cc",
-  "./js/shapes-wild.js": "./js/shapes-wild.js?v=c6eb32f0",
-  "./js/shapes-words.js": "./js/shapes-words.js?v=a7c55c9e",
-  "./js/shapes.js": "./js/shapes.js?v=d02afd3c",
+  "./js/shapes-badges.js": "./js/shapes-badges.js?v=cd4c533a",
+  "./js/shapes-bent.js": "./js/shapes-bent.js?v=6a4ce17c",
+  "./js/shapes-buildings.js": "./js/shapes-buildings.js?v=cdac99bf",
+  "./js/shapes-combos.js": "./js/shapes-combos.js?v=a07ccd14",
+  "./js/shapes-cosmos.js": "./js/shapes-cosmos.js?v=bd40576f",
+  "./js/shapes-count.js": "./js/shapes-count.js?v=4a510d65",
+  "./js/shapes-curves.js": "./js/shapes-curves.js?v=1a20086b",
+  "./js/shapes-effects.js": "./js/shapes-effects.js?v=b4f83f26",
+  "./js/shapes-emblems.js": "./js/shapes-emblems.js?v=f30addbd",
+  "./js/shapes-extra.js": "./js/shapes-extra.js?v=facb651f",
+  "./js/shapes-famous.js": "./js/shapes-famous.js?v=1a367d7e",
+  "./js/shapes-flat.js": "./js/shapes-flat.js?v=81f449f8",
+  "./js/shapes-forms.js": "./js/shapes-forms.js?v=b1b34e73",
+  "./js/shapes-framed.js": "./js/shapes-framed.js?v=509e3825",
+  "./js/shapes-gear.js": "./js/shapes-gear.js?v=d7253c48",
+  "./js/shapes-gear3d.js": "./js/shapes-gear3d.js?v=ac43ae60",
+  "./js/shapes-geo.js": "./js/shapes-geo.js?v=926387bf",
+  "./js/shapes-goods.js": "./js/shapes-goods.js?v=71183ae5",
+  "./js/shapes-icons.js": "./js/shapes-icons.js?v=32fba4d1",
+  "./js/shapes-items.js": "./js/shapes-items.js?v=ef4ed048",
+  "./js/shapes-labels.js": "./js/shapes-labels.js?v=13b0a353",
+  "./js/shapes-living.js": "./js/shapes-living.js?v=39a815ad",
+  "./js/shapes-loot.js": "./js/shapes-loot.js?v=e05091e9",
+  "./js/shapes-loot3d.js": "./js/shapes-loot3d.js?v=e9275613",
+  "./js/shapes-magic.js": "./js/shapes-magic.js?v=407dfb2b",
+  "./js/shapes-mandalas.js": "./js/shapes-mandalas.js?v=1fc783eb",
+  "./js/shapes-marks.js": "./js/shapes-marks.js?v=b5127668",
+  "./js/shapes-models.js": "./js/shapes-models.js?v=67559c5e",
+  "./js/shapes-monsters.js": "./js/shapes-monsters.js?v=63504dd8",
+  "./js/shapes-names.js": "./js/shapes-names.js?v=9cf63e2b",
+  "./js/shapes-numbers.js": "./js/shapes-numbers.js?v=4ca12113",
+  "./js/shapes-ornaments.js": "./js/shapes-ornaments.js?v=aadcff81",
+  "./js/shapes-outdoors.js": "./js/shapes-outdoors.js?v=ecceb6e8",
+  "./js/shapes-pixel.js": "./js/shapes-pixel.js?v=f3923568",
+  "./js/shapes-pixel2.js": "./js/shapes-pixel2.js?v=1a12eed0",
+  "./js/shapes-pixel3.js": "./js/shapes-pixel3.js?v=c19a68e7",
+  "./js/shapes-robots.js": "./js/shapes-robots.js?v=79141e16",
+  "./js/shapes-scripts.js": "./js/shapes-scripts.js?v=4c7e135d",
+  "./js/shapes-sea.js": "./js/shapes-sea.js?v=1c07d75d",
+  "./js/shapes-signs.js": "./js/shapes-signs.js?v=af69b629",
+  "./js/shapes-solid.js": "./js/shapes-solid.js?v=d291bd8f",
+  "./js/shapes-solids2.js": "./js/shapes-solids2.js?v=8957f6b8",
+  "./js/shapes-space.js": "./js/shapes-space.js?v=890ae784",
+  "./js/shapes-spiro.js": "./js/shapes-spiro.js?v=8a424154",
+  "./js/shapes-sprites.js": "./js/shapes-sprites.js?v=9ae0c197",
+  "./js/shapes-stuff.js": "./js/shapes-stuff.js?v=76ac2756",
+  "./js/shapes-text.js": "./js/shapes-text.js?v=0c9cb2b8",
+  "./js/shapes-vocab.js": "./js/shapes-vocab.js?v=adc94bd4",
+  "./js/shapes-wild.js": "./js/shapes-wild.js?v=644bd185",
+  "./js/shapes-words.js": "./js/shapes-words.js?v=e5ff2087",
+  "./js/shapes.js": "./js/shapes.js?v=6052a056",
   "./js/share-ui.js": "./js/share-ui.js?v=71d552d1",
-  "./js/share.js": "./js/share.js?v=dfc76e88",
-  "./js/timeline.js": "./js/timeline.js?v=3ca37f7c",
-  "./js/ui.js": "./js/ui.js?v=10b9fe96",
-  "./js/viewport.js": "./js/viewport.js?v=1250586e",
+  "./js/share.js": "./js/share.js?v=7dc02c14",
+  "./js/timeline.js": "./js/timeline.js?v=55ce0ec2",
+  "./js/ui.js": "./js/ui.js?v=c34b0556",
+  "./js/viewport.js": "./js/viewport.js?v=a885dc37",
+  "./js/writing.js": "./js/writing.js?v=beb6f720",
   "./vendor/OrbitControls.js": "./vendor/OrbitControls.js?v=e9c4f268",
   "./vendor/TransformControls.js": "./vendor/TransformControls.js?v=c37314f3",
   "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=08fd7545"
@@ -101,7 +123,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = 'cd356d42e264';
+  var mine = '8826c99cf166';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -145,7 +167,7 @@
     <button id="scenes" title="My scenes: every scene you made, kept in this browser"><span class="long">My scenes</span><span class="short">Scenes</span></button>
     <button id="new" title="A new empty scene. The one you have stays in My scenes">New</button>
     <span class="menu-wrap">
-      <button id="examples" aria-haspopup="menu" aria-expanded="false" title="Ready scenes to look at and take apart">Examples</button>
+      <button id="examples" aria-haspopup="menu" aria-expanded="false" title="Ready-made effects to add to your scene, and finished scenes to look at and take apart">Examples</button>
       <div id="examples-menu" class="menu" role="menu" hidden></div>
     </span>
     <button id="open" title="Open a saved scene file. It becomes one more of My scenes">Open</button>
@@ -153,6 +175,7 @@
     <button id="share" title="Share: a link that opens this scene in anyone's browser">Share</button>
     <button id="code" title="Code: when and where the scene plays in the game, with nodes or your own TypeScript (C)">Code</button>
     <button id="export" class="primary">Export<span class="long"> code</span></button>
+    <button id="about" class="about" title="What is new, how it works, and where to report a problem" aria-label="About: what is new, and where to report a problem">?</button>
   </div>
 </header>
 
@@ -164,10 +187,16 @@
       </button>
       <div class="cat-body">
         <p id="pick-note" class="pick-note" hidden><span id="pick-text"></span> <button id="pick-cancel" type="button">Cancel</button></p>
-        <button id="add-point" class="wide">+ Single particle</button>
-        <button id="add-draw" class="wide" title="A line of your own: drag its corners in the 3D view (Shape Studio)">+ Draw your own shape</button>
+        <div class="add-own">
+          <button id="add-point" title="One particle, placed exactly">+ Single particle</button>
+          <button id="add-draw" title="A line of your own: drag its corners in the 3D view (Shape Studio)">+ Draw your own shape</button>
+          <button id="add-text" title="Any word, name or sentence, written with particles">+ Write your own text</button>
+          <button id="add-picture" title="Pixel art, a logo, an emoji: a small picture built from particles in its own colours">+ A picture</button>
+          <button id="add-effect" title="One of the game's own effects: a firecracker, the rings of a potion, what a mob shows. The code plays it where you put it">+ A game effect</button>
+        </div>
         <h3>Shapes <small>made of many particles</small></h3>
         <input id="shape-search" type="search" placeholder="Search shapes" aria-label="Search shapes" autocomplete="off" spellcheck="false">
+        <div id="shape-groups" class="shape-groups" role="group" aria-label="Groups of shapes"></div>
         <div id="shape-tabs" class="shape-tabs" role="group" aria-label="Kinds of shape"></div>
         <div id="shapes" class="shape-grid" role="group" aria-label="Shapes to add"></div>
         <p id="shape-note" class="muted shape-note" aria-live="polite" hidden></p>
@@ -178,6 +207,7 @@
         <button class="cat-head" type="button" title="Close (2)">
           <span class="chev" aria-hidden="true"></span><span class="cat-title">Scene</span><span class="cat-sum" id="scene-name"></span>
         </button>
+        <button id="several" type="button" aria-pressed="false" title="Every tap adds to what is selected, or takes it out again: what Ctrl+click does with a mouse">Several</button>
         <button id="group" title="Put what is selected into a group (Ctrl+G). Ctrl+click selects several." disabled>Group</button>
       </div>
       <div class="cat-body">
@@ -201,7 +231,7 @@
     <div class="docks docks-bottom" role="group" aria-label="Open or close: timeline">
       <button id="show-timeline" class="dock" aria-pressed="false" title="When things appear and how they move (4)"><svg class="dock-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.9"/><path d="M8 4.7V8l2.3 1.5"/></svg>Timeline</button>
     </div>
-    <div class="hint">Drag to look around &middot; right-drag to slide &middot; wheel to zoom &middot; click to select<span class="hint-more"> &middot; Ctrl+click for several</span></div>
+    <div class="hint" id="hint">Drag to look around &middot; right-drag to slide &middot; wheel to zoom &middot; click to select<span class="hint-more"> &middot; Ctrl+click for several</span></div>
     <div class="playing" id="playing" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     <div class="fatal" id="fatal" hidden></div>
@@ -209,6 +239,13 @@
 
   <aside class="panel" id="inspector" hidden></aside>
 </main>
+
+<!-- the big picture of the shape the mouse rests on (bindShapePeek in js/app.js) -->
+<div id="shape-peek" class="shape-peek" aria-hidden="true" hidden>
+  <canvas width="220" height="220"></canvas>
+  <p id="shape-peek-name"></p>
+  <p id="shape-peek-where" class="muted"></p>
+</div>
 
 <section class="timeline" id="timeline" aria-label="Timeline" hidden>
   <div class="tl-bar">
@@ -339,6 +376,30 @@
   </div>
 </dialog>
 
+<dialog id="about-dialog" class="small-dialog" aria-labelledby="about-title">
+  <form method="dialog" class="dialog-head">
+    <h2 id="about-title">About Bloxd Particle Studio</h2>
+    <button class="close" aria-label="Close">Close</button>
+  </form>
+  <div class="dialog-body about-body">
+    <h3>What is new</h3>
+    <ul class="steps" id="about-news">
+      <li><b>Write your own text.</b> &ldquo;+ Write your own text&rdquo; in Add turns any word, name or sentence into particles: in a line, in outline letters, on an arch, on a wave, round a circle, downwards or around a ring.</li>
+      <li><b>A tidier shape library.</b> Seven groups lead to the 32 tabs. A star in the corner of a shape keeps it in <b>Mine &rsaquo; Favourites</b>, and what you add is listed under <b>Used lately</b>. Rest the mouse on a shape for a big picture: a shape in 3D turns in it.</li>
+      <li><b>A faster start.</b> The shapes are worked out when they are needed, not when the page opens.</li>
+      <li><b>Colours across a shape.</b> In Settings &rsaquo; Look, &ldquo;Colours&rdquo; spreads two colours from bottom to top or from the middle outwards, or a rainbow.</li>
+      <li><b>A picture becomes particles.</b> &ldquo;+ A picture&rdquo; in Add takes a small picture file and builds it from particles in its own colours.</li>
+      <li><b>The game&rsquo;s own effects.</b> Firecrackers, auras and the other ready-made effects of Bloxd can be placed in a scene.</li>
+      <li><b>Ready-made effects.</b> <b>Examples</b> has 22 finished effects to drop into your scene and change: an explosion, fireworks, a level-up, a healing circle, rain, snow, a countdown and more.</li>
+      <li><b>Phones and tablets.</b> The page is one screen: the top bar is two rows that slide sideways, and the part you open slides up under the 3D view, which stays in sight. The hints speak of fingers, and &ldquo;Several&rdquo; above the Scene list selects more than one thing without a Ctrl key.</li>
+    </ul>
+    <h3>Something wrong, or a wish?</h3>
+    <p class="dialog-text"><a id="about-report" href="https://github.com/EPICOO00000/Bloxd-Particle-studio/issues/new" target="_blank" rel="noopener">Report a problem or ask for a shape</a> (on GitHub; it needs a free account). Say what you did and what you saw, and paste a share link of the scene if you can.</p>
+    <p class="dialog-text"><a href="https://github.com/EPICOO00000/Bloxd-Particle-studio#readme" target="_blank" rel="noopener">How everything works</a>: the guide, with pictures.</p>
+    <p class="dialog-text muted">An unofficial fan tool. It is not made, approved or supported by Bloxd. <span id="about-version"></span></p>
+  </div>
+</dialog>
+
 <dialog id="scenes-dialog" aria-labelledby="scenes-title">
   <form method="dialog" class="dialog-head">
     <h2 id="scenes-title">My scenes</h2>
@@ -390,7 +451,31 @@
   </div>
 </dialog>
 
+<dialog id="picture-dialog" class="small-dialog" aria-labelledby="picture-title">
+  <form method="dialog" class="dialog-head">
+    <h2 id="picture-title">A picture becomes particles</h2>
+    <button class="close" aria-label="Close">Close</button>
+  </form>
+  <div class="dialog-body">
+    <div class="picture-row">
+      <canvas id="picture-preview" width="240" height="240" role="img" aria-label="The picture as it will be built"></canvas>
+      <div class="picture-settings">
+        <label>Dots across <select id="picture-size" aria-label="How many dots across"></select></label>
+        <label>Colours <select id="picture-colours" aria-label="How many colours"></select></label>
+        <label class="check"><input type="checkbox" id="picture-background"> leave out the background</label>
+        <p id="picture-says" class="dialog-text" aria-live="polite"></p>
+      </div>
+    </div>
+    <p class="dialog-text muted">Every dot is one particle, and every colour is one object in a group. Small pictures with few colours work best: pixel art, a logo, an emoji. The picture stays on your computer: nothing is sent anywhere.</p>
+    <div class="export-actions">
+      <button id="picture-add" class="primary" type="button">Add to the scene</button>
+      <button id="picture-other" type="button">Another picture</button>
+    </div>
+  </div>
+</dialog>
+
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="picture-file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" hidden>
 <script type="module">import './js/app.js';</script>
 </body>
 </html>

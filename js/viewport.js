@@ -313,7 +313,8 @@ export function createViewport(canvas, images, names, callbacks) {
   const proxyTurn = new THREE.Quaternion();
   const whereProxy = () => proxy.getWorldPosition(proxyAt);
   const gizmo = new TransformControls(camera, canvas);
-  gizmo.setSize(0.9);
+  // (arrows for a finger are bigger than arrows for a mouse)
+  gizmo.setSize(window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1.25 : 0.9);
   scene.add(gizmo.getHelper());
   let selectedIds = new Set();
   let canTransform = true;

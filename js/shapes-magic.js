@@ -5,8 +5,18 @@ import {
   TAU, RAD, P, curve, mix, pathPoints, ballPoints, blobPoints, sketch, smooth, around, spin, parsePath, joinDrawings, fitDrawing,
   drawingNet, joinNets, mapNet, drawnShape, dice,
 } from './shape-kit.js';
-import { floaters } from './shapes-effects.js';
-import { wire, box, circle, cutLine, some, equal, ringPt, X, Z } from './shapes-space.js';
+import { unpack as effectsFile } from './shapes-effects.js';
+import { unpack as spaceFile } from './shapes-space.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { floaters } = effectsFile();
+const { wire, box, circle, cutLine, some, equal, ringPt, X, Z } = spaceFile();
 
 // ---------------------------------------------------------------- magic circles
 
@@ -238,9 +248,12 @@ const FLOATING = [
 
 const put = (group, sub, list) => list.map((s) => Object.assign(s, { cat: 'effects', group, sub }));
 
-export const MAGIC_SHAPES = [
+const MAGIC_SHAPES = [
   ...SEALS,
   ...put('solid', 'Rings and shields', FIELDS),
   ...put('solid', 'Elements', ELEMENTS),
   ...put('solid', 'Floating things', FLOATING),
 ];
+
+return { MAGIC_SHAPES };
+});

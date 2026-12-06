@@ -3,6 +3,14 @@
 // new one is a few lines in CURVES.
 
 import { drawnShape, RAD } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 const TAU = Math.PI * 2;
 /** The curve fn(t) from t0 to t1 as a line of many short pieces. */
@@ -94,6 +102,9 @@ const CURVES = [
   ), 'right triangle theorem three squares'],
 ];
 
-export const FAMOUS_SHAPES = CURVES.map(([id, name, draw, tags, extra]) => drawnShape({
+const FAMOUS_SHAPES = CURVES.map(([id, name, draw, tags, extra]) => drawnShape({
   id, name, cat: 'curves', sub: 'Famous curves', draw, tags: `${tags} mathematics maths curve`, ...extra,
 }));
+
+return { FAMOUS_SHAPES };
+});

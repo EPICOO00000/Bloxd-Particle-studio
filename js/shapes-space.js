@@ -5,27 +5,35 @@
 import {
   TAU, RAD, P, apportion, memo, dice, makeNet, wireNet, netPoints, parsePath, fitDrawing, drawingNet, fitNet, sketch,
 } from './shape-kit.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 // ---------------------------------------------------------------- tools
 
 /** A point on a ring around the Y axis. */
-export const ringPt = (r, y, a) => [r * Math.cos(a), y, r * Math.sin(a)];
+const ringPt = (r, y, a) => [r * Math.cos(a), y, r * Math.sin(a)];
 /** k points on a ring around the Y axis. */
-export const polyRing = (k, r, y, turn = 0) => Array.from({ length: k }, (_, i) => ringPt(r, y, turn + (TAU * i) / k));
-export const equal = (parts, n) => apportion(Array(parts).fill(1), n);
-export const some = (k, make) => (k > 0 ? make(k) : []);
+const polyRing = (k, r, y, turn = 0) => Array.from({ length: k }, (_, i) => ringPt(r, y, turn + (TAU * i) / k));
+const equal = (parts, n) => apportion(Array(parts).fill(1), n);
+const some = (k, make) => (k > 0 ? make(k) : []);
 /** A value that is worked out the first time it is asked for. */
-export const lazy = (make) => {
+const lazy = (make) => {
   let made = null;
   return () => (made ||= make());
 };
 
-export const X = [1, 0, 0];
-export const Y = [0, 1, 0];
-export const Z = [0, 0, 1];
+const X = [1, 0, 0];
+const Y = [0, 1, 0];
+const Z = [0, 0, 1];
 
 /** Adds a box to a sketch: from the corner (x0, y0, z0) to the corner (x1, y1, z1). */
-export function box(s, x0, y0, z0, x1, y1, z1) {
+function box(s, x0, y0, z0, x1, y1, z1) {
   const c = (i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
   for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) s.line(c(i), c(i | bit));
   return s;
@@ -36,7 +44,7 @@ export function box(s, x0, y0, z0, x1, y1, z1) {
  * two directions u and v. Returns the k corners between the arcs, so that other
  * lines can start there. `turn` (in turns of 1/k) moves the first corner.
  */
-export function circle(s, centre, r, u, v, k = 4, turn = 0) {
+function circle(s, centre, r, u, v, k = 4, turn = 0) {
   const at = (f) => {
     const a = (TAU * (f + turn)) / k;
     return centre.map((c, i) => c + r * (Math.cos(a) * u[i] + Math.sin(a) * v[i]));
@@ -46,10 +54,10 @@ export function circle(s, centre, r, u, v, k = 4, turn = 0) {
 }
 
 /** A straight line in a sketch, cut at the given points so that other lines can meet it there. */
-export const cutLine = (s, ...pts) => s.path(pts);
+const cutLine = (s, ...pts) => s.path(pts);
 
 /** A flat drawing given thickness: the outline in front and behind, joined at every corner. */
-export function slab(d, depth) {
+function slab(d, depth) {
   const drawing = fitDrawing(typeof d === 'string' ? parsePath(d) : d);
   const front = drawingNet(drawing, (x, y) => [x, y, depth]);
   const back = drawingNet(drawing, (x, y) => [x, y, -depth]);
@@ -62,7 +70,7 @@ export function slab(d, depth) {
  * the shape is used, and centred and fitted in the box unless `fit` is false.
  * Without `count`, the usual number of particles comes from the length of the lines.
  */
-export function wire(id, name, build, tags, { count, params, fit = true } = {}) {
+function wire(id, name, build, tags, { count, params, fit = true } = {}) {
   const keys = (params || []).map((p) => p.key);
   const netFor = memo((...values) => {
     const made = build(...values);
@@ -87,7 +95,7 @@ export function wire(id, name, build, tags, { count, params, fit = true } = {}) 
  * `axis(t)` is the middle of the hose and `wide(t)` how thick it is there
  * (t from 0 to 1).
  */
-export function tube(axis, wide, n, rings) {
+function tube(axis, wide, n, rings) {
   const at = Array.from({ length: rings }, (_, j) => j / (rings - 1));
   const per = apportion(at.map((t) => Math.max(0.03, wide(t))), n);
   return at.flatMap((t, j) => {
@@ -484,8 +492,11 @@ const BUILDINGS = [
 
 const under = (sub, list) => list.map((s) => Object.assign(s, { cat: 'solid', group: 'solid', sub }));
 
-export const SPACE_SHAPES = [
+const SPACE_SHAPES = [
   ...under('More solids', SOLIDS),
   ...under('Round things', ROUND),
   ...under('Buildings', BUILDINGS),
 ];
+
+return { SPACE_SHAPES, X, Y, Z, box, circle, cutLine, equal, lazy, polyRing, ringPt, slab, some, tube, wire };
+});

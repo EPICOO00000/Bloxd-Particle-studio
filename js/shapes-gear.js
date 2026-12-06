@@ -5,8 +5,18 @@
 
 import { flatFamily } from './shape-build.js';
 import { edgeOf as edge, path, closed, oval, dot, box, polar, star, heart, diamond, ball, zigzag, wavy, roundedBox, ringOf, sparkle, left, mid } from './shape-mix.js';
-import { DOMES, GLASSES, LANTERN_ROOFS, BOMB_BODIES, BOMB_MARKS, HAT_CROWNS } from './shapes-gear3d.js';
-import { fromFront, bare, part, topOf, bottomOf, BOOK_SIGNS } from './shapes-loot.js';
+import { unpack as gear3dFile } from './shapes-gear3d.js';
+import { unpack as lootFile } from './shapes-loot.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { DOMES, GLASSES, LANTERN_ROOFS, BOMB_BODIES, BOMB_MARKS, HAT_CROWNS } = gear3dFile();
+const { fromFront, bare, part, topOf, bottomOf, BOOK_SIGNS } = lootFile();
 
 const words = (...parts) => parts.filter(Boolean).join(' ');
 const across = (b, y) => path(left(b.right(y)), b.right(y));
@@ -615,5 +625,8 @@ const torches = flatFamily({
   }),
 });
 
-export const GEAR_SHAPES = [...helmets, ...lanterns, ...bombs, ...hats, ...bows, ...arrows, ...boots, ...armour, ...amulets, ...torches];
-export const GEAR_HEADINGS = ['Helmets', 'Lanterns', 'Bombs', 'Hats', 'Bows', 'Arrows', 'Boots', 'Armour', 'Amulets', 'Torches'];
+const GEAR_SHAPES = [...helmets, ...lanterns, ...bombs, ...hats, ...bows, ...arrows, ...boots, ...armour, ...amulets, ...torches];
+const GEAR_HEADINGS = ['Helmets', 'Lanterns', 'Bombs', 'Hats', 'Bows', 'Arrows', 'Boots', 'Armour', 'Amulets', 'Torches'];
+
+return { GEAR_HEADINGS, GEAR_SHAPES };
+});

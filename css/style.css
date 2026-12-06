@@ -72,32 +72,39 @@ input[type="color"] {
 .brand img { width: 24px; height: 24px; image-rendering: pixelated; }
 /*
  * A laptop-sized window: step by step the name makes room, the buttons move
- * closer and two of them say it with one word, so the bar stays one row down
- * to a window of about 1320, and of 1250 with a small scene. (The count on
- * the right grows with the scene: every step comes early enough for a count
- * like "12,345 particles · 12 blocks".)
+ * closer, two of them say it with one word and the letters get a little
+ * smaller, so the bar stays one row down to a window of about 1230, and of
+ * 1150 with a small scene. (The count on the right grows with the scene:
+ * every step comes early enough for a count like "12,345 particles · 12
+ * blocks".)
  */
 .topbar .short { display: none; }
-@media (max-width: 1800px) { .brand span { display: none; } }
-@media (max-width: 1640px) {
+.tools, .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.actions { margin-left: auto; }
+@media (max-width: 1880px) { .brand span { display: none; } }
+@media (max-width: 1720px) {
   .topbar { gap: 6px; padding: 8px; }
   .topbar button { padding: 6px; }
   .tools, .actions { gap: 3px; }
 }
-@media (max-width: 1520px) {
+@media (max-width: 1560px) {
   .brand { display: none; }
   .topbar button { padding: 6px 5px; }
   .topbar .sep { margin: 0; }
   #export .long { display: none; }
 }
 @media (max-width: 1420px) {
+  .topbar { gap: 4px; padding: 8px 6px; }
   .topbar button { padding: 6px 4px; }
   .topbar .pill { padding: 4px 7px; }
+  .topbar .about { min-width: 24px; }
+  .tools, .actions { gap: 2px; }
   #scenes .long { display: none; }
   #scenes .short { display: inline; }
 }
-.tools, .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.actions { margin-left: auto; }
+@media (max-width: 1340px) {
+  .topbar button, .topbar .check, .topbar .pill { font-size: 13px; }
+}
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-left: -1px; }
@@ -169,6 +176,10 @@ input[type="color"] {
 .cat { border-top: 1px solid var(--line); }
 .cat:first-child { border-top: 0; }
 .cat-bar { display: flex; align-items: center; gap: 8px; }
+/* "Several" stands for the Ctrl key where a finger points: every tap adds to what is selected */
+#several { display: none; }
+body.touch #several { display: inline-block; }
+#several[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .cat-bar .cat-head { flex: 1; }
 .cat-bar > button:not(.cat-head) { padding: 3px 10px; font-size: 12.5px; }
 .cat-head {
@@ -201,9 +212,16 @@ input[type="color"] {
 /* ---------- menus ---------- */
 .menu-wrap { position: relative; display: inline-flex; }
 .menu {
-  position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 290px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 70px); overflow-y: auto;
+  padding: 6px; display: flex; flex-direction: column; gap: 2px;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px #0009;
 }
+.menu-title { margin: 6px 4px 2px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.menu-title:first-child { margin-top: 2px; }
+.menu-title span { color: var(--muted); font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 4px; }
+.menu-chip { display: flex; align-items: center; gap: 7px; min-width: 0; text-align: left; padding: 5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-chip i { flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
 .menu-item { display: flex; flex-direction: column; gap: 2px; text-align: left; white-space: normal; background: none; border-color: transparent; padding: 7px 9px; }
 .menu-item:hover { background: #33405f; border-color: var(--line); }
 .menu-item span { color: var(--muted); font-size: 12px; }
@@ -272,8 +290,8 @@ input[type="color"] {
   background: #000a; border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; pointer-events: none;
 }
 @container (min-width: 820px) { .playing { top: 16px; } }
-/* a 3D view as narrow as a phone: no room for the line about the mouse (and a phone has none) */
-@container (max-width: 599px) { .hint { display: none; } }
+/* a 3D view as narrow as a phone: no room for the line about the mouse. The line about fingers is shorter, and stays */
+@container (max-width: 599px) { body:not(.touch) .hint { display: none; } .hint { max-width: calc(100% - 132px); font-size: 11px; line-height: 1.3; } }
 /* (in the middle, as wide as its words, with no lone last word, and above the button in the corner) */
 .toast {
   position: absolute; left: 12px; right: 12px; bottom: 64px; width: fit-content; max-width: 720px; margin: 0 auto; text-wrap: pretty;
@@ -284,20 +302,49 @@ input[type="color"] {
 .fatal { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--bg); }
 
 /* ---------- shape library ---------- */
-/* (rows as low as they can be read: there are many of them, and every row of tabs is room the shapes do not have) */
-.shape-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 6px 0; }
-.shape-tabs button { padding: 2px 1px; font-size: 12px; line-height: 16px; min-width: 0; }
+/*
+ * Two rows of buttons lead to every tab: the groups, and under them the tabs of the group that is open.
+ * (Rows as low as they can be read: every row is room the shapes do not have. A button is as wide as its
+ * name and the row is filled, so "Game items" has the room that "Text" does not need.)
+ */
+.shape-groups, .shape-tabs { display: flex; flex-wrap: wrap; gap: 3px; }
+.shape-groups { margin: 6px 0 4px; }
+.shape-tabs { margin: 0 0 6px; padding-top: 4px; border-top: 1px solid var(--line); }
+.shape-groups button, .shape-tabs button { flex: 1 1 auto; padding: 2px 6px; font-size: 12px; line-height: 16px; min-width: 0; }
+.shape-groups button { font-weight: 600; }
+.shape-groups .star { margin-right: 4px; vertical-align: -1px; color: #ffd24a; }
+.shape-groups button.on { background: #2a3350; border-color: var(--accent); color: var(--text); }
 /* The grid scrolls by itself, so the scene list below stays in reach however many shapes there are. */
 .shape-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-content: start;
   max-height: min(322px, 46vh); overflow-y: auto; scrollbar-width: thin; padding: 2px; margin: 0 -2px;
   scroll-padding-top: 28px; /* a button reached with the Tab key does not stop under a heading */
 }
-.shape-grid button {
-  padding: 4px 1px 3px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+/* A shape: the button that adds it, and in its corner the star that keeps it in Favourites. */
+.shape-cell { position: relative; display: flex; min-width: 0; }
+.shape-cell > button[data-shape] {
+  flex: 1 1 auto; padding: 4px 1px 3px; display: flex; flex-direction: column; align-items: center; gap: 1px;
   font-size: 10.5px; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; min-width: 0;
 }
 .shape-grid canvas { width: 44px; height: 44px; }
+.shape-cell > .shape-star {
+  position: absolute; top: 1px; right: 1px; width: 17px; height: 17px; padding: 0; border: 0; border-radius: 5px;
+  display: grid; place-items: center; background: transparent; color: var(--muted); opacity: 0;
+}
+.shape-cell:hover > .shape-star, .shape-cell:focus-within > .shape-star { opacity: 0.6; }
+.shape-cell > .shape-star:hover { opacity: 1; color: var(--text); background: #0006; }
+.shape-cell > .shape-star[aria-pressed="true"] { opacity: 1; color: #ffd24a; }
+@media (hover: none) { .shape-cell > .shape-star { opacity: 0.45; } } /* (a finger cannot point without pressing) */
+/* a word in the grid: the shapes are on their way, or there are none to show */
+.shape-wait { grid-column: 1 / -1; margin: 10px 4px; font-size: 12px; line-height: 1.4; }
+/* The big picture of the shape the mouse rests on, next to the panel. */
+.shape-peek {
+  position: fixed; z-index: 30; width: 236px; padding: 8px; border: 1px solid var(--line); border-radius: 10px;
+  background: #10141ff2; box-shadow: 0 8px 28px #0009; pointer-events: none;
+}
+.shape-peek canvas { display: block; width: 220px; height: 220px; }
+.shape-peek p { margin: 4px 2px 0; font-size: 12px; line-height: 1.3; }
+.shape-peek p:first-of-type { font-weight: 600; }
 /* A heading inside a tab: it runs across the grid and stays at the top while its shapes scroll by. */
 .shape-sub {
   grid-column: 1 / -1; position: sticky; top: -2px; z-index: 1; margin: 0 -2px; padding: 5px 4px 4px;
@@ -306,7 +353,7 @@ input[type="color"] {
 .shape-sub small { margin-left: 6px; font-weight: 400; opacity: 0.75; }
 /* "Show all 961" under the first rows of a long heading, and "Show 200 more" under what a search found */
 .shape-grid .shape-more {
-  grid-column: 1 / -1; flex-direction: row; justify-content: center; padding: 5px 4px; font-size: 11.5px; color: var(--muted);
+  grid-column: 1 / -1; display: flex; flex-direction: row; justify-content: center; padding: 5px 4px; font-size: 11.5px; color: var(--muted);
   border-style: dashed; background: transparent;
 }
 .shape-grid .shape-more:hover { color: var(--text); }
@@ -355,7 +402,9 @@ input[type="color"] {
 .with-unit { display: flex; align-items: center; gap: 6px; }
 .with-unit .pair { flex: 1; min-width: 0; }
 .with-unit .note { margin: 0; white-space: nowrap; }
-#add-draw { margin-top: 6px; }
+/* what is not in the library: a particle, a line, a text and a picture of the visitor's own. Two to a row when the words fit. */
+.add-own { display: flex; flex-wrap: wrap; gap: 6px; }
+.add-own button { flex: 1 1 auto; padding: 6px 5px; white-space: nowrap; font-size: 13px; }
 .pick-note { margin: 0 0 8px; padding: 7px 9px; border: 1px solid #ffd24a; border-radius: 8px; background: #ffd24a1f; font-size: 13px; }
 .pick-note button { padding: 2px 8px; font-size: 12px; margin-left: 4px; }
 .buttons.tight button { flex: 0 1 46px; }
@@ -425,6 +474,19 @@ dialog::backdrop { background: #000a; }
 .steps b, .steps code { color: var(--text); }
 /* (the Share window) */
 .small-dialog { width: min(620px, 96vw); }
+/* the "?" at the end of the top bar: what is new, and where to say that something is wrong. A dot: there is news. */
+.about { position: relative; min-width: 30px; padding-left: 0; padding-right: 0; font-weight: 700; }
+.about.has-news::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ff6b6b; border: 2px solid var(--bg); }
+.about-body h3 { margin: 4px 0 6px; font-size: 14px; }
+.about-body .steps { margin-bottom: 12px; }
+.about-body .steps li { margin: 5px 0; }
+.about-body .dialog-text { margin: 0 0 8px; }
+.about-body a { color: #8ab9ff; }
+/* "+ A picture": the picture as it will be built, and what can be chosen */
+.picture-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+#picture-preview { width: 240px; height: 240px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: #0f1320; image-rendering: pixelated; }
+.picture-settings { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 10px; }
+.picture-settings > label:not(.check) { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
 .dialog-text { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
 .dialog-text.warn { color: var(--warn); }
 .share-row { display: flex; gap: 8px; }
@@ -516,6 +578,9 @@ dialog::backdrop { background: #000a; }
   background: #4a5878; border: 1px solid #6b7da6;
 }
 .tl-row.selected .tl-span { background: var(--accent-2); border-color: #9cc4ff; }
+/* one of the game's own effects: played at the click, so its bar is no bar to drag */
+.tl-row.fx .tl-span { cursor: default; border-style: dashed; background: repeating-linear-gradient(135deg, #2b3550 0 6px, #333f5e 6px 12px); }
+.tl-row.fx.selected .tl-span { border-color: #9cc4ff; background: repeating-linear-gradient(135deg, #2f4f86 0 6px, #38609f 6px 12px); }
 .tl-span.fade-in { -webkit-mask-image: linear-gradient(to right, #0003, #000 20%); mask-image: linear-gradient(to right, #0003, #000 20%); }
 .tl-span.fade-out { -webkit-mask-image: linear-gradient(to right, #000 80%, #0003); mask-image: linear-gradient(to right, #000 80%, #0003); }
 .tl-span.fade-in.fade-out { -webkit-mask-image: linear-gradient(to right, #0003, #000 20%, #000 80%, #0003); mask-image: linear-gradient(to right, #0003, #000 20%, #000 80%, #0003); }
@@ -535,26 +600,72 @@ dialog::backdrop { background: #000a; }
 }
 
 /* ---------- small screens ---------- */
+/*
+ * A phone or a small tablet. The page is one screen and never scrolls:
+ *   - the top bar is two rows that slide sideways, what is used most first;
+ *   - the 3D view has all the room that is left, and stays in sight whatever is open;
+ *   - one part is open at a time (js/app.js sees to that): it slides up under the 3D view and scrolls
+ *     by itself. On a phone held sideways it comes in from the right instead.
+ */
 @media (max-width: 900px) {
-  body { overflow: auto; }
-  /* one column: the 3D view, the timeline right under it, then the two panels */
+  html { overflow: hidden; } /* (with the body: a part that slides in is cut at the edge, and never makes the page wider or longer) */
+  body {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto;
+    height: 100vh; height: 100dvh; overflow: hidden;
+  }
   .layout { display: contents; }
-  .stage { order: 1; flex: none; height: 52vh; height: max(260px, 52dvh); }
-  /* nothing open: the 3D view has the whole height */
-  body.bare .stage { flex: 1 1 auto; height: auto; min-height: 260px; }
-  .timeline { order: 2; }
-  #left { order: 3; }
-  #inspector { order: 4; }
-  #left, #inspector { flex: none; width: auto; border: 0; border-top: 1px solid var(--line); overflow: visible; }
-  .shape-tabs { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 4px; }
-  .shape-tabs button { padding: 4px 1px; } /* (a finger needs more than a mouse) */
-  .shape-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); max-height: 300px; }
-  .actions { margin-left: 0; }
+  .topbar { grid-area: 1 / 1 / 2 / 3; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 5px; padding: 6px 0 6px 6px; min-width: 0; }
+  .tools, .actions { flex-wrap: nowrap; gap: 4px; margin: 0; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .tools::-webkit-scrollbar, .actions::-webkit-scrollbar { display: none; }
+  /* (the right end fades: there is more to slide into view. At the very end the fade stands behind the last button) */
+  .tools::after, .actions::after {
+    content: ''; flex: none; position: sticky; right: 0; z-index: 1; width: 26px; align-self: stretch; pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--panel) 85%);
+  }
+  .topbar button, .topbar .check, .topbar .pill, .topbar .seg, .topbar .menu-wrap { flex: none; font-size: 14px; }
+  .topbar button { padding: 7px 10px; } /* (a finger needs more than a mouse) */
+  .topbar .sep { display: none; }
+  #scenes .long { display: none; }
+  #scenes .short { display: inline; }
+  #export .long { display: none; }
+  #play { order: -3; }
+  #undo, #redo { order: -2; }
+  #count { order: -5; }
+  #export { order: -4; }
+  .actions .menu-wrap { order: -3; }
+  .stage { grid-area: 2 / 1 / 3 / 2; min-height: 120px; }
+  .timeline { grid-area: 3 / 1 / 4 / 3; min-width: 0; }
+  #left, #inspector {
+    grid-area: 4 / 1 / 5 / 3; width: auto; min-width: 0; height: 46vh; height: 46dvh; overflow-y: auto; overscroll-behavior: contain;
+    border: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -10px 26px #0009; z-index: 4;
+    animation: sheet-up 0.2s ease-out;
+  }
+  /* (one scroller, the sheet itself: the lists in it are as long as they are) */
+  #left > .cat > .cat-body, #left > #cat-scene.open > .cat-body { overflow: visible; }
+  .shape-groups, .shape-tabs { gap: 4px; }
+  .shape-groups button, .shape-tabs button { padding: 6px 10px; }
+  .shape-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); max-height: none; }
   .tl-scroll { height: 106px; }
   /* full-width panels: keep the pictures and swatches a sensible size */
   .tex-grid { grid-template-columns: repeat(auto-fill, 52px); }
   .swatches { grid-template-columns: repeat(auto-fill, 32px); }
+  #examples-menu { position: fixed; left: 8px; right: 8px; width: auto; max-width: none; }
+  body.sheet .hint { display: none; }
 }
+/* held sideways there is no height to share: the part that is open stands beside the 3D view */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 560px) {
+  /* (and the bar is one row: its two halves slide each by itself) */
+  .topbar { flex-direction: row; align-items: center; padding-right: 0; }
+  .tools, .actions { flex: 1 1 50%; }
+  .stage { grid-area: 2 / 1 / 3 / 2; }
+  .timeline { grid-area: 3 / 1 / 4 / 2; }
+  #left, #inspector {
+    grid-area: 2 / 2 / 5 / 3; width: min(46vw, 400px); height: auto; border-top: 0; border-left: 1px solid var(--line); border-radius: 14px 0 0 0;
+    box-shadow: -10px 0 26px #0009;
+  }
+}
+@keyframes sheet-up { from { transform: translateY(48px); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { #left, #inspector { animation: none !important; } }
 
 /* ---------- the Code window: nodes joined by Run wires ---------- */
 #code-dialog {

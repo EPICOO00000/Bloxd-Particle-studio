@@ -7,6 +7,14 @@
 import {
   family, edgeOf as edge, mirrored, path, closed, circle, dot, box, bow, bowTo, zigzag, add, ball, roundedBox,
 } from './shape-mix.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
 
 // ---------------------------------------------------------------- heads
 //
@@ -141,5 +149,8 @@ function robots([kind, name, sub, more, count, first]) {
   });
 }
 
-export const ROBOT_SHAPES = KINDS.flatMap(robots);
-export const ROBOT_HEADINGS = KINDS.map((kind) => kind[2]);
+const ROBOT_SHAPES = KINDS.flatMap(robots);
+const ROBOT_HEADINGS = KINDS.map((kind) => kind[2]);
+
+return { ROBOT_HEADINGS, ROBOT_SHAPES };
+});

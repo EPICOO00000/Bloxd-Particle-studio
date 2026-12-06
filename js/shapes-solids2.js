@@ -8,7 +8,16 @@
 // is a table of edges typed by hand.
 
 import { wire, drawingNet, mapNet, joinNets, wireNet, netPoints } from './shape-kit.js';
-import { LETTERS, DIGITS, glyph } from './shapes-text.js';
+import { unpack as textFile } from './shapes-text.js';
+import { whenAsked } from './shape-kit.js';
+
+/**
+ * Everything this file holds. It is worked out the first time it is asked for, and not when the page starts:
+ * see "the files of the library" in shapes.js. (What follows is the inside of that one function, down to the
+ * last line of the file.)
+ */
+export const unpack = whenAsked(() => {
+const { LETTERS, DIGITS, glyph } = textFile();
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const SQ2 = Math.SQRT2;
@@ -280,4 +289,7 @@ const deepLetters = [
   ...Object.entries(DIGITS).map(([digit, d]) => deepSign(`number3d-${digit}`, `3D number ${digit}`, digit, d, 'number digit')),
 ];
 
-export const SOLID2_SHAPES = [...SOLIDS, ...deepLetters];
+const SOLID2_SHAPES = [...SOLIDS, ...deepLetters];
+
+return { SOLID2_SHAPES };
+});

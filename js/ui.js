@@ -52,8 +52,14 @@ const remember = () => {
 
 /** Whether something was open the last time (`fallback`: on a first visit). */
 export const recall = (id, fallback = false) => (typeof memory[id] === 'boolean' ? memory[id] : fallback);
-/** Remember that it is open, or shut. */
+/** Remember that it is open, or shut. (Anything else that is plain data is remembered the same way: see `recalled`.) */
 export const keep = (id, on) => { memory[id] = on; remember(); };
+/** What was remembered under that name, whatever it is: a word, a list (`fallback`: nothing was, or not of that kind). */
+export const recalled = (id, fallback) => {
+  const value = memory[id];
+  if (value === undefined || value === null || typeof value !== typeof fallback || Array.isArray(value) !== Array.isArray(fallback)) return fallback;
+  return Array.isArray(value) ? value.slice() : value;
+};
 
 /** Make a category in the page open and close when its heading is clicked. `open`: how it is the first time. */
 export function wireCategory(section, open = false) {
