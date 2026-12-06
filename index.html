@@ -6,7 +6,7 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=af16c0e2">
+<link rel="stylesheet" href="css/style.css?v=ba4d6728">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
   Every script is asked for with its version in its address. A browser keeps the files of a page
@@ -15,7 +15,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=c689518f",
+  "./js/app.js": "./js/app.js?v=c3a3d773",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -31,6 +31,7 @@
   "./js/nodes.js": "./js/nodes.js?v=b894d335",
   "./js/picture.js": "./js/picture.js?v=eb4b5564",
   "./js/presets.js": "./js/presets.js?v=eef1f35f",
+  "./js/ready.js": "./js/ready.js?v=5d61fd2d",
   "./js/scene.js": "./js/scene.js?v=b92376f2",
   "./js/shades.js": "./js/shades.js?v=4f432ec7",
   "./js/shape-build.js": "./js/shape-build.js?v=85556960",
@@ -105,7 +106,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = '807a29fc65b3';
+  var mine = 'a7500dea4125';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -149,7 +150,7 @@
     <button id="scenes" title="My scenes: every scene you made, kept in this browser"><span class="long">My scenes</span><span class="short">Scenes</span></button>
     <button id="new" title="A new empty scene. The one you have stays in My scenes">New</button>
     <span class="menu-wrap">
-      <button id="examples" aria-haspopup="menu" aria-expanded="false" title="Ready scenes to look at and take apart">Examples</button>
+      <button id="examples" aria-haspopup="menu" aria-expanded="false" title="Ready-made effects to add to your scene, and finished scenes to look at and take apart">Examples</button>
       <div id="examples-menu" class="menu" role="menu" hidden></div>
     </span>
     <button id="open" title="Open a saved scene file. It becomes one more of My scenes">Open</button>
@@ -371,7 +372,7 @@
       <li><b>Colours across a shape.</b> In Settings &rsaquo; Look, &ldquo;Colours&rdquo; spreads two colours from bottom to top or from the middle outwards, or a rainbow.</li>
       <li><b>A picture becomes particles.</b> &ldquo;+ A picture&rdquo; in Add takes a small picture file and builds it from particles in its own colours.</li>
       <li><b>The game&rsquo;s own effects.</b> Firecrackers, auras and the other ready-made effects of Bloxd can be placed in a scene.</li>
-      <li><b>Ready-made effects.</b> <b>Examples</b> has finished effects to drop into your scene and change.</li>
+      <li><b>Ready-made effects.</b> <b>Examples</b> has 22 finished effects to drop into your scene and change: an explosion, fireworks, a level-up, a healing circle, rain, snow, a countdown and more.</li>
       <li><b>Phones and tablets.</b> The parts of the page slide over the 3D view, and the hints speak of fingers.</li>
     </ul>
     <h3>Something wrong, or a wish?</h3>

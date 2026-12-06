@@ -18,7 +18,9 @@ import {
 } from '../js/picture.js';
 import { MAX_POINTS } from '../js/deform.js';
 import { PRESET_IDS, PRESET_GROUPS, FIRST_PRESET, BOX_MIN, BOX_MAX, BOX_DOTS, isPreset, presetName, presetColor, boxOf } from '../js/presets.js';
-import { sceneTree, presetBox } from '../js/scene.js';
+import { sceneTree, presetBox, sceneDuration, isGroup } from '../js/scene.js';
+import { READY, READY_PLACE, readyObjects } from '../js/ready.js';
+import { EXAMPLES } from '../js/examples-data.js';
 import { bakeForm, morphNodes } from '../js/edits.js';
 import { MAX_COUNT } from '../js/shapes.js';
 import {
@@ -825,4 +827,97 @@ test('game effects: the page has the button, the list of effects and the box', (
   assert.ok(app.includes("if (node.preset) return 'A game effect plays when the block is clicked, where it stands: it has no keys.';"));
   assert.ok(app.includes('What it looks like is in the game and nowhere else: the studio marks the box.'), 'the page says that it cannot show it');
   assert.ok(/The game&rsquo;s own effects/.test(html.slice(html.indexOf('id="about-news"'))));
+});
+
+// ---------------------------------------------------------------- ready-made effects
+
+test('ready-made effects: each is a small finished group that fits one code block', () => {
+  assert.equal(READY.length, 22);
+  for (const key of ['id', 'name']) assert.equal(new Set(READY.map((e) => e[key])).size, READY.length, `every ${key} once`);
+  for (const wanted of ['explosion', 'fireworks', 'level-up', 'healing', 'teleport', 'slash', 'rain', 'snow']) assert.ok(READY.some((e) => e.id === wanted), wanted);
+  assert.ok(!READY.some((e) => EXAMPLES.some((ex) => ex.name === e.name)), 'none is called like an example scene');
+  assert.equal(readyObjects('nothing'), null);
+  assert.equal(readyObjects(undefined), null);
+  for (const effect of READY) {
+    const say = (what) => `${effect.name}: ${what}`;
+    assert.ok(/^[a-z][a-z-]*$/.test(effect.id) && /^[A-Z]/.test(effect.name) && /^#[0-9a-f]{6}$/.test(effect.color), say('id, name and colour'));
+    assert.ok(effect.about.length > 20 && effect.about.length <= 80 && effect.about.endsWith('.'), say('a few words about it'));
+    const objects = readyObjects(effect.id);
+    // one group that holds everything, standing on the code block
+    const [group, ...rest] = objects;
+    assert.ok(isGroup(group) && !group.parent, say('the group comes first'));
+    assert.equal(group.name, effect.name);
+    assert.deepEqual(group.pos, READY_PLACE);
+    assert.deepEqual([group.rot, group.scale, group.start, group.keys], [[0, 0, 0], [1, 1, 1], 0, []], say('the group itself is plain: what moves is inside'));
+    const tree = sceneTree(objects);
+    assert.ok(rest.length >= 1 && rest.every((o) => tree.chainOf(o).includes(group)), say('everything else is inside it'));
+    assert.ok(rest.every((o) => !o.hidden && o.name && o.name !== 'Group' && o.name !== 'Particle'), say('everything has a name of its own and is shown'));
+    assert.equal(new Set(objects.filter((o) => o.parent === group.id).map((o) => o.name)).size, objects.filter((o) => o.parent === group.id).length, say('no name twice in the group'));
+    // it is what the studio would save: loading it again changes nothing
+    assert.deepEqual(scene(...JSON.parse(JSON.stringify(objects))), objects, say('sound'));
+    // new every time: dropped in twice, the two do not share anything
+    const again = readyObjects(effect.id);
+    assert.ok(!again.some((o) => objects.some((x) => x.id === o.id)), say('ids of its own each time'));
+    const strip = (list) => { const ids = new Map(list.map((o, i) => [o.id, i])); return list.map((o) => ({ ...o, id: ids.get(o.id), parent: o.parent ? ids.get(o.parent) : null })); };
+    assert.deepEqual(strip(again), strip(objects), say('and the same apart from the ids'));
+    assert.equal(scene(...objects, ...again).length, objects.length * 2);
+    // small: one code block, a few hundred particles, a few seconds
+    const { result, calls } = runExport(objects);
+    assert.equal(result.parts.length, 1, say('one code block'));
+    assert.ok(result.particles >= 40 && result.particles <= 260, say(`${result.particles} particles`));
+    assert.equal(result.effects, 0);
+    const seconds = sceneDuration(objects);
+    assert.ok(seconds >= 0.4 && seconds <= 6.01, say(`${seconds} seconds`));
+    assert.ok(calls.every((c) => [...c.pos1, ...c.pos2].every(Number.isFinite)));
+    // all of it is there to see at some moment, and nothing at the end
+    const seen = new Set();
+    for (let i = 0; i <= 60; i++) for (const p of computeParticles(objects, (seconds * i) / 60)) if (p.alpha > 0.5) seen.add(p.id.split('~')[0]);
+    for (const o of rest) if (!isGroup(o)) assert.ok(seen.has(o.id), say(`${o.name} shows`));
+    assert.equal(computeParticles(objects, seconds + 0.5).filter((p) => p.alpha > 0.01).length, 0, say('over when its time is up'));
+    // within reach of the block: nothing flies off further than 10 blocks (the rockets go highest)
+    let far = 0;
+    for (let i = 0; i <= 30; i++) for (const p of computeParticles(objects, (seconds * i) / 30)) far = Math.max(far, dist(p.pos, [0.5, 1, -0.5]));
+    assert.ok(far < 10, say(`reaches ${far.toFixed(1)} blocks`));
+    // the other ways to run it play the same number of particles
+    assert.equal(runExport(objects, { target: 'world' }).calls.length, result.particles, say('World Code'));
+    assert.equal(runExport(objects, { target: 'function' }).calls.length, result.particles, say('a function'));
+  }
+  // they fly by themselves: only the runes of the magic circle travel between keys
+  const keyed = READY.filter((e) => readyObjects(e.id).some((o) => o.keys.length)).map((e) => e.id);
+  assert.deepEqual(keyed, ['magic-circle']);
+  // the things the studio got lately are used: own text, colours across a shape
+  assert.deepEqual(READY.filter((e) => readyObjects(e.id).some((o) => o.shape === TEXT)).map((e) => e.id), ['level-up', 'pickup', 'countdown']);
+  assert.deepEqual(READY.filter((e) => readyObjects(e.id).some((o) => o.shade)).map((e) => e.id), ['confetti']);
+});
+
+test('ready-made effects: two in one scene, a link carries them, and the page lists them under Examples', async () => {
+  // two effects in one scene (the second moved aside, as the page does it) are played as the two alone
+  const a = readyObjects('explosion');
+  const b = readyObjects('healing');
+  b[0].pos[0] += 4;
+  const both = scene(...a, ...b);
+  assert.equal(generateCode(both).particles, generateCode(a).particles + generateCode(b).particles);
+  assert.equal(sceneDuration(both), Math.max(sceneDuration(a), sceneDuration(b)));
+  const data = { objects: both, export: {}, code: null };
+  const back = await readLink(payloadOf((await makeLink(data)).url));
+  assert.equal(sceneText(back), sceneText(shareData(data)));
+
+  const app = read('js/app.js');
+  const html = read('index.html');
+  assert.ok(app.includes("import { READY, readyObjects } from './ready.js';"));
+  assert.ok(app.includes("h('div', { class: 'menu-grid' }, READY.map(chip)),"), 'the effects are in the menu of Examples');
+  assert.ok(app.includes("'data-ready': effect.id, title: effect.about,"));
+  assert.ok(app.includes('onclick: () => { close(); addReady(effect); },'));
+  const add = app.slice(app.indexOf('function addReady(effect) {'), app.indexOf('const saveFile = '));
+  assert.ok(add.includes('state.objects.push(...objects);') && !add.includes('beginScene'), 'it goes into the scene that is open');
+  assert.ok(add.includes('group.name = uniqueName(state.objects, group.name);'));
+  assert.ok(add.includes('state.selection = [group.id];') && add.includes('togglePlay();'), 'selected, and played at once');
+  assert.ok(add.includes('state.objects.length + objects.length > MAX_OBJECTS'), 'not into a scene that is full');
+  assert.equal(readyObjects('rain')[0].open, false, 'one line in the Scene list: the group comes closed');
+  // Undo while it plays (an effect that was dropped in plays at once): playing is stopped before the scene is put back,
+  // while the settings on the right still belong to what is there
+  const restore = app.slice(app.indexOf('function restore(json) {'), app.indexOf('function undo() {'));
+  assert.ok(restore.includes('stopPlaying();') && restore.indexOf('stopPlaying();') < restore.indexOf('state.objects = '), 'Undo stops the show first');
+  assert.ok(html.includes(`<b>Examples</b> has ${READY.length} finished effects to drop into your scene and change`), 'the About window says how many');
+  assert.ok(read('css/style.css').includes('.menu-grid {'));
 });

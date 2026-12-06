@@ -27,11 +27,12 @@ import { DEFORMERS, DEFORMER_BY_ID, newDeformer, handlesOf, dragHandle, MAX_DEFO
 import { generateCode, LIMITS, PRECISIONS } from './codegen.js';
 import {
   uniqueName, topNodes, removeNodes, moveInto, groupNodes, ungroup, duplicateNodes, mirrorNodes, stretchNodes,
-  copyKeys, pasteKeys, movePivot, arrayNodes, MAX_ARRAY,
+  copyKeys, pasteKeys, movePivot, arrayNodes, MAX_ARRAY, MAX_OBJECTS,
   morphNodes, joinNodes, bakeForm, formCopyAt, invAffine, MORPH_WAIT, MORPH_TIME,
 } from './edits.js';
 import { MOVES, MOVE_BY_ID, moveFields, mostTimes, applyMove } from './moves.js';
 import { EXAMPLES } from './examples-data.js';
+import { READY, readyObjects } from './ready.js';
 import { createViewport } from './viewport.js';
 import { createCodeWindow } from './code-ui.js';
 import { sanitizeCode, WORLD_CHARS } from './nodes.js';
@@ -291,6 +292,8 @@ function commit() {
 }
 
 function restore(json) {
+  // (first of all: stopping brings the settings up to date, and they are still those of what is there now)
+  stopPlaying();
   // (which groups are open in the lists is not a step for Undo: they stay as they are now)
   const open = new Map(state.objects.filter(isGroup).map((g) => [g.id, g.open]));
   state.objects = sanitizeScene({ objects: JSON.parse(json) }).objects;
@@ -303,7 +306,6 @@ function restore(json) {
   Object.assign(state.studio, { tool: -1, point: -1 }); // (the tool or the dot it was on may be gone)
   state.pickFor = null;
   reveal();
-  stopPlaying();
   store();
   renderList();
   renderInspector();
@@ -710,7 +712,8 @@ function toggleFold(id) {
 function allPoints(enough = null) {
   const points = computeParticles(state.objects, null).map((p) => p.pos);
   const end = duration();
-  if (state.objects.some((o) => o.keys.length || o.move && o.move.some((v) => v))) {
+  // (it flies: between keys, or by itself with Move, Scatter, Grow or Gravity)
+  if (state.objects.some((o) => o.keys.length || o.move && (o.move.some((v) => v) || o.spread || o.expand || o.gravity))) {
     for (let i = 1; i <= 8; i++) {
       if (enough && enough()) break;
       const shown = computeParticles(state.objects, (end * i) / 8.02);
@@ -2811,6 +2814,34 @@ function openExample(example) {
   toast(`${example.name}: press Play.${left}`);
 }
 
+/**
+ * A ready-made effect (js/ready.js) is dropped into the scene that is open: a group like any other,
+ * selected, standing on the code block. It is played at once, so that one sees what one got.
+ */
+function addReady(effect) {
+  const objects = readyObjects(effect.id);
+  if (!objects) return;
+  if (state.objects.length + objects.length > MAX_OBJECTS) {
+    toast(`A scene can hold ${MAX_OBJECTS} objects and groups: there is no room for ${effect.name}. Delete something first.`);
+    return;
+  }
+  stopPlaying();
+  endPick();
+  const [group] = objects;
+  const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - group.pos[i]) < 1e-6));
+  while (taken()) group.pos[0] += 4; // never hide a new thing inside an old one
+  group.name = uniqueName(state.objects, group.name);
+  state.objects.push(...objects);
+  state.time = 0;
+  state.selection = [group.id];
+  commit();
+  renderInspector();
+  refresh();
+  if (viewport) viewport.focus(allPoints());
+  togglePlay();
+  toast(`${group.name} is in your scene and plays now. It is a group: move, turn and resize it as one, or open it in Scene to change what is in it.`);
+}
+
 const saveFile = () => download(fileNameOf(current.name), JSON.stringify(fileData(), null, 1), 'application/json');
 
 /**
@@ -3064,18 +3095,35 @@ function bindExamples() {
     menu.hidden = true;
     button.setAttribute('aria-expanded', 'false');
   };
-  menu.replaceChildren(...EXAMPLES.map((example) => h('button', {
-    class: 'menu-item', role: 'menuitem', 'data-example': example.id,
-    onclick: () => { close(); openExample(example); },
-  }, h('b', {}, example.name), h('span', {}, example.about))));
+  // ready-made effects go into the scene that is open; the examples are scenes of their own
+  const chip = (effect) => {
+    const dot = h('i', { 'aria-hidden': 'true' });
+    dot.style.background = effect.color;
+    return h('button', {
+      class: 'menu-chip', role: 'menuitem', 'data-ready': effect.id, title: effect.about,
+      onclick: () => { close(); addReady(effect); },
+    }, dot, effect.name);
+  };
+  menu.replaceChildren(
+    h('h3', { class: 'menu-title' }, 'Add to your scene', h('span', {}, `${READY.length} ready-made effects`)),
+    h('div', { class: 'menu-grid' }, READY.map(chip)),
+    h('h3', { class: 'menu-title' }, 'Open as a new scene', h('span', {}, `${EXAMPLES.length} to take apart`)),
+    ...EXAMPLES.map((example) => h('button', {
+      class: 'menu-item', role: 'menuitem', 'data-example': example.id,
+      onclick: () => { close(); openExample(example); },
+    }, h('b', {}, example.name), h('span', {}, example.about))),
+  );
   button.onclick = () => {
     menu.hidden = !menu.hidden;
     button.setAttribute('aria-expanded', String(!menu.hidden));
     button.blur();
     // it hangs from the right end of the button; in a narrow window it is pushed back inside
     menu.style.right = '0px';
-    const { left } = menu.getBoundingClientRect();
+    menu.style.maxHeight = '';
+    const { left, top } = menu.getBoundingClientRect();
     if (!menu.hidden && left < 8) menu.style.right = `${left - 8}px`;
+    // (and it ends above the lower edge of the window: what does not fit is reached by scrolling)
+    if (!menu.hidden) menu.style.maxHeight = `${Math.max(160, window.innerHeight - top - 8)}px`;
   };
   document.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !menu.contains(e.target) && e.target !== button) close();
