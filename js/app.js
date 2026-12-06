@@ -16,7 +16,8 @@ import {
   EASES, MAX_KEYS, MIN_KEY_GAP, MAX_START, MAX_REPEAT, MIN_EVERY, keyHasColor, keyHasSize,
   keyHasForm, flipZ, viewMatrix, mulAffine, applyMatrix,
 } from './motion.js';
-import { formName, formPoints, basePoints, PATH, CLOUD, PATH_MODES, MAX_NODES } from './forms.js';
+import { formName, formPoints, basePoints, PATH, CLOUD, TEXT, PATH_MODES, MAX_NODES } from './forms.js';
+import { TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, styleFor, textCount, textMin } from './writing.js';
 import { DEFORMERS, DEFORMER_BY_ID, newDeformer, handlesOf, dragHandle, MAX_DEFORMERS, MAX_POINTS } from './deform.js';
 import { generateCode, LIMITS, PRECISIONS } from './codegen.js';
 import {
@@ -862,7 +863,7 @@ function headOf(node) {
   });
   selectOnEntry(name);
   return h('div', { class: 'ins-head' },
-    h('h2', {}, group ? 'Group' : def ? `${def.name} shape` : custom ? formName(node) : 'Single particle'),
+    h('h2', {}, group ? 'Group' : def ? `${def.name} shape` : node.shape === TEXT ? 'Text' : custom ? formName(node) : 'Single particle'),
     row('Name', name),
     h('div', { class: 'buttons' },
       h('button', { onclick: duplicateSelected, title: 'Ctrl+D' }, 'Duplicate'),
@@ -926,6 +927,71 @@ function shapeSection(def) {
     (def.params || []).map((p) => row(p.label, sliderPair({
       get: (o) => o.params[p.key] ?? p.default, set: (o, v) => { o.params[p.key] = v; }, min: p.min, max: p.max, step: p.step, label: p.label,
     }))),
+  ], { open: true, summary: summary((o) => plural(count(o), 'particle')) });
+}
+
+/** A text of one's own (js/writing.js): what it says, how it is written, how many particles write it. */
+function textSection(node) {
+  const said = h('p', { class: 'note', id: 'text-said', hidden: true });
+  // The text as it is typed stays in the box; the object has what of it can be written, in capitals.
+  const write = (raw, style) => {
+    const text = cleanText(raw);
+    const left = unwritable(raw);
+    const outlined = style === 'outline' && styleFor(text, style) !== 'outline';
+    said.textContent = !text ? 'Type a letter, a number or one of ! ? . , : ; - + & \' " / = # * ( ) < > % _ \u2665 \u2605'
+      : left.length ? `Left out, because there is no drawing for ${left.length > 1 ? 'them' : 'it'}: ${left.slice(0, 12).join(' ')}`
+        : outlined ? `Outline letters take many particles: a text of up to ${MAX_OUTLINED} letters can have them. This one is written in a line.` : '';
+    said.hidden = !said.textContent;
+    if (!text) return; // (nothing to write: the text stays what it was until there is)
+    edit((o) => {
+      if (o.shape !== TEXT) return;
+      const before = o.words;
+      const usual = o.count === textCount(before.text, before.style);
+      const named = o.name === before.text;
+      o.words = { text, style: styleFor(text, style) };
+      // as many particles as that takes, unless another number was chosen; and never fewer than the letters have corners
+      o.count = Math.min(MAX_COUNT, Math.max(textMin(o.words), usual ? textCount(text, o.words.style) : o.count));
+      if (named) { // (a name somebody typed stays)
+        o.name = text;
+        const name = $('#inspector .ins-head input[type="text"]');
+        if (name) name.value = text;
+      }
+    });
+  };
+  const box = h('input', {
+    type: 'text', id: 'text-box', maxLength: MAX_TEXT, value: node.words.text, 'aria-label': 'The text', autocomplete: 'off', spellcheck: false,
+    oninput: () => write(box.value, selectedObject().words.style),
+    onchange: () => {
+      if (!cleanText(box.value)) said.hidden = true; // (left empty: the text it had is back in the box)
+      box.value = selectedObject().words.text;
+      commit();
+    },
+  });
+  const how = h('select', {
+    id: 'text-style', 'aria-label': 'How the text is written',
+    onchange: () => { write(selectedObject().words.text, how.value); how.value = selectedObject().words.style; commit(); how.blur(); },
+  }, TEXT_STYLES.map((style) => h('option', { value: style.id }, style.name)));
+  let pair = null;
+  fields.push({ // (before the slider is brought up to date: it must know its smallest number first)
+    sync: () => {
+      const o = selectedObject();
+      if (!o || o.shape !== TEXT) return;
+      if (document.activeElement !== how) how.value = o.words.style;
+      if (document.activeElement !== box) box.value = o.words.text;
+      for (const el of pair.querySelectorAll('input')) el.min = textMin(o.words); // (the fewest: one for every corner of the letters)
+    },
+  });
+  pair = sliderPair({
+    get: (o) => o.count, set: (o, v) => { o.count = Math.max(textMin(o.words), Math.round(v)); }, min: 1, max: MAX_COUNT, step: 1, label: 'Particle count',
+  });
+  const count = (o) => formPoints(o).length;
+  return category('shape', 'Text', [
+    row('Text', box),
+    said,
+    row('Written', how),
+    row('How many', pair),
+    liveNote((o) => (o.shape === TEXT && o.count <= textMin(o.words) ? 'One particle for every corner of the letters: fewer would lose a corner.' : '')),
+    note(`Up to ${MAX_TEXT} letters, numbers and signs, in capitals. A letter is one block high: Resize makes the text bigger, and Center (F) shows all of it.`),
   ], { open: true, summary: summary((o) => plural(count(o), 'particle')) });
 }
 
@@ -1472,7 +1538,7 @@ function renderInspector() {
     const def = SHAPE_BY_ID[node.shape];
     parts = isGroup(node)
       ? [headOf(node), placeSection(node), timeSection(node), keysSection(node), movesSection(node), arrangeSection(nodes), arraySection(nodes)]
-      : [headOf(node), lookSection(node), def ? shapeSection(def) : null, node.shape === 'point' ? null : studioSection(),
+      : [headOf(node), lookSection(node), def ? shapeSection(def) : node.shape === TEXT ? textSection(node) : null, node.shape === 'point' ? null : studioSection(),
         placeSection(node), timeSection(node), keysSection(node),
         movesSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
   }
@@ -1882,6 +1948,31 @@ function drawShape() {
   showCategory('studio');
   refresh();
   toast('Drag the white dots to draw. More corners, a closed or a filled shape: in the settings, under Shape Studio.');
+}
+
+/** "+ Write your own text": a text object, with its text box open and ready to be typed over. */
+function writeText() {
+  stopPlaying();
+  endPick();
+  const pos = [0.5, 2.5, 0.5];
+  const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - pos[i]) < 1e-6));
+  while (taken()) pos[1] += 1.5; // (a text is wide: the next one goes above, not beside)
+  const words = { text: 'HELLO', style: 'line' };
+  const obj = createObject(TEXT, { pos, count: textCount(words.text, words.style), texture: state.style.texture, color: state.style.color, words });
+  obj.name = uniqueName(state.objects, obj.name);
+  state.time = 0;
+  state.objects.push(obj);
+  state.selection = [obj.id];
+  commit();
+  showPanel('settings', true);
+  showCategory('shape');
+  refresh();
+  const box = $('#text-box');
+  if (box) {
+    box.focus();
+    box.select();
+  }
+  toast('Type your text in the settings on the right. "Written" bends it: on an arch, on a wave, round a circle.');
 }
 
 // ------------------------------------------------------------------ morph: one shape turns into another
@@ -3529,6 +3620,7 @@ function bindUi() {
   $('#studio').onclick = () => { studioTool(); $('#studio').blur(); };
   $('#morph').onclick = () => { morphTool(); $('#morph').blur(); };
   $('#add-draw').onclick = drawShape;
+  $('#add-text').onclick = writeText;
   $('#pick-cancel').onclick = endPick;
   codeWindow = createCodeWindow({
     code: () => state.code,

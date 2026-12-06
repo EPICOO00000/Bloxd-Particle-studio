@@ -15,26 +15,26 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=95de574a",
+  "./js/app.js": "./js/app.js?v=e01bd8f7",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=8bcb01b8",
   "./js/deform.js": "./js/deform.js?v=b3e5a862",
-  "./js/edits.js": "./js/edits.js?v=69b9b8a8",
+  "./js/edits.js": "./js/edits.js?v=b8992301",
   "./js/examples-data.js": "./js/examples-data.js?v=724fab64",
-  "./js/forms.js": "./js/forms.js?v=abc447c4",
+  "./js/forms.js": "./js/forms.js?v=b4bc8c17",
   "./js/library-ui.js": "./js/library-ui.js?v=6c527da0",
   "./js/library.js": "./js/library.js?v=b7431bd2",
   "./js/morph.js": "./js/morph.js?v=d764243e",
   "./js/motion.js": "./js/motion.js?v=ac0014b8",
   "./js/moves.js": "./js/moves.js?v=65b3b429",
   "./js/nodes.js": "./js/nodes.js?v=b894d335",
-  "./js/scene.js": "./js/scene.js?v=a2193768",
+  "./js/scene.js": "./js/scene.js?v=2d61702a",
   "./js/shape-build.js": "./js/shape-build.js?v=85556960",
   "./js/shape-kit.js": "./js/shape-kit.js?v=2546791d",
   "./js/shape-mix.js": "./js/shape-mix.js?v=3f746196",
   "./js/shapes-badges.js": "./js/shapes-badges.js?v=cd4c533a",
-  "./js/shapes-bent.js": "./js/shapes-bent.js?v=6eb9f761",
+  "./js/shapes-bent.js": "./js/shapes-bent.js?v=6a4ce17c",
   "./js/shapes-buildings.js": "./js/shapes-buildings.js?v=cdac99bf",
   "./js/shapes-combos.js": "./js/shapes-combos.js?v=a07ccd14",
   "./js/shapes-cosmos.js": "./js/shapes-cosmos.js?v=bd40576f",
@@ -80,7 +80,7 @@
   "./js/shapes-sprites.js": "./js/shapes-sprites.js?v=9ae0c197",
   "./js/shapes-stuff.js": "./js/shapes-stuff.js?v=76ac2756",
   "./js/shapes-text.js": "./js/shapes-text.js?v=0c9cb2b8",
-  "./js/shapes-vocab.js": "./js/shapes-vocab.js?v=3106ad22",
+  "./js/shapes-vocab.js": "./js/shapes-vocab.js?v=adc94bd4",
   "./js/shapes-wild.js": "./js/shapes-wild.js?v=644bd185",
   "./js/shapes-words.js": "./js/shapes-words.js?v=e5ff2087",
   "./js/shapes.js": "./js/shapes.js?v=6052a056",
@@ -89,6 +89,7 @@
   "./js/timeline.js": "./js/timeline.js?v=3ca37f7c",
   "./js/ui.js": "./js/ui.js?v=c34b0556",
   "./js/viewport.js": "./js/viewport.js?v=1250586e",
+  "./js/writing.js": "./js/writing.js?v=beb6f720",
   "./vendor/OrbitControls.js": "./vendor/OrbitControls.js?v=e9c4f268",
   "./vendor/TransformControls.js": "./vendor/TransformControls.js?v=c37314f3",
   "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=08fd7545"
@@ -101,7 +102,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = 'ae3b6fc9c607';
+  var mine = '856e2bc121f1';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -167,6 +168,7 @@
         <p id="pick-note" class="pick-note" hidden><span id="pick-text"></span> <button id="pick-cancel" type="button">Cancel</button></p>
         <button id="add-point" class="wide">+ Single particle</button>
         <button id="add-draw" class="wide" title="A line of your own: drag its corners in the 3D view (Shape Studio)">+ Draw your own shape</button>
+        <button id="add-text" class="wide" title="Any word, name or sentence, written with particles">+ Write your own text</button>
         <h3>Shapes <small>made of many particles</small></h3>
         <input id="shape-search" type="search" placeholder="Search shapes" aria-label="Search shapes" autocomplete="off" spellcheck="false">
         <div id="shape-groups" class="shape-groups" role="group" aria-label="Groups of shapes"></div>

@@ -143,7 +143,7 @@ export function sanitizeObject(raw) {
   // which points it is made of: a shape of the library, a drawn line or loose points, maybe with deformers
   const form = o.shape === 'point' ? null : sanitizeForm(o);
   const shape = form ? form.shape : 'point';
-  const out = createObject(shape, { id: typeof o.id === 'string' ? o.id : undefined, path: form ? form.path : undefined });
+  const out = createObject(shape, { id: typeof o.id === 'string' ? o.id : undefined, path: form ? form.path : undefined, words: form ? form.words : undefined });
   out.name = typeof o.name === 'string' && o.name.trim() ? o.name.slice(0, 40) : out.name;
   if (form) Object.assign(out, form);
   else out.count = 1;

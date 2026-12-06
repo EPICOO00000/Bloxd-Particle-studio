@@ -652,7 +652,7 @@ export const MORPH_TIME = 1.5;
 
 /** The fields that say which points an object is made of, set to those of a form (see js/forms.js). */
 export function setForm(node, form) {
-  for (const field of ['path', 'points', 'deform']) delete node[field];
+  for (const field of ['path', 'points', 'words', 'deform']) delete node[field];
   Object.assign(node, clone(form));
   return node;
 }

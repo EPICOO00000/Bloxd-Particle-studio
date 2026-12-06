@@ -56,9 +56,12 @@ function span(drawing) {
   return [x0, x1];
 }
 
-/** The word on an arch: its letters stand on a circle and lean outward. `turn` is how much of a circle the word takes, in degrees. */
-function arched(text, turn) {
-  const drawing = inPieces(phrase(text));
+/**
+ * The word on an arch: its letters stand on a circle and lean outward. `turn` is how much of a circle the word takes,
+ * in degrees. (`write`, here and below: what makes the drawing of a text. The words of the library are written by `phrase`.)
+ */
+function arched(text, turn, write = phrase) {
+  const drawing = inPieces(write(text));
   const [x0, x1] = span(drawing);
   const radius = (x1 - x0) / ((turn * Math.PI) / 180);
   return mapped(drawing, ([x, y]) => {
@@ -68,8 +71,8 @@ function arched(text, turn) {
 }
 
 /** The word in a valley: its letters stand inside a circle, and their tops lean together. */
-function hollow(text, turn) {
-  const drawing = inPieces(phrase(text));
+function hollow(text, turn, write = phrase) {
+  const drawing = inPieces(write(text));
   const [x0, x1] = span(drawing);
   const radius = Math.max(34, (x1 - x0) / ((turn * Math.PI) / 180));
   return mapped(drawing, ([x, y]) => {
@@ -79,19 +82,19 @@ function hollow(text, turn) {
 }
 
 /** The word on a wave: the letters stay upright and go up and down. */
-function wavy(text) {
-  const drawing = inPieces(phrase(text));
+function wavy(text, write = phrase) {
+  const drawing = inPieces(write(text));
   const [x0, x1] = span(drawing);
   const waves = x1 - x0 > 70 ? 2 : 1;
   return mapped(drawing, ([x, y]) => [x, y + 3.6 * Math.sin((2 * Math.PI * waves * (x - x0)) / (x1 - x0))]);
 }
 
 /** The word written downwards, letter under letter. */
-function downwards(text) {
+function downwards(text, write = phrase) {
   const parts = [];
   [...text].forEach((ch, i) => {
     if (ch === ' ') return;
-    const drawing = phrase(ch);
+    const drawing = write(ch);
     const [x0, x1] = span(drawing);
     parts.push(placeDrawing(drawing, { x: -(x0 + x1) / 2, y: -13 * i }));
   });
@@ -145,5 +148,6 @@ const rings = BENT.filter((text) => letters(text) >= 6).map((text) => {
 
 const BENT_SHAPES = [...arches, ...valleys, ...waves, ...circles, ...columns, ...rings];
 
-return { BENT_SHAPES };
+// (the tools are for a text of one's own too: js/writing.js)
+return { BENT_SHAPES, arched, hollow, wavy, downwards, inPieces };
 });

@@ -9,6 +9,8 @@
 //                            spread along it (or inside it, or spun around)
 //   a cloud                : shape 'own:cloud', points: [[x, y, z], ...]
 //                            loose points, each placed by hand or baked from other shapes
+//   a text                 : shape 'own:text', count, words: { text, style }
+//                            a text of one's own, written with particles (js/writing.js)
 // and each can have deformers on top: deform: [{ kind, ... }]     (js/deform.js)
 //
 // An object carries these fields itself. A key of an object can carry a form
@@ -18,13 +20,15 @@
 import { shapePoints, SHAPE_BY_ID, defaultParams, MAX_COUNT } from './shapes.js';
 import { resample, fillPoints, lathe } from './shape-kit.js';
 import { applyDeformers, sanitizeDeform, measure, MAX_POINTS } from './deform.js';
+import { textPoints, textCount, textMin, cleanText, styleFor } from './writing.js';
 
 // (The ids of the library are made of small letters, digits and "-". The colon
-// keeps these two out of their way: the library has a picture called "cloud".)
+// keeps these out of their way: the library has a picture called "cloud".)
 export const PATH = 'own:path';
 export const CLOUD = 'own:cloud';
-/** A form that is not a shape of the library: drawn or put together in the Shape Studio. */
-export const isCustom = (shape) => shape === PATH || shape === CLOUD;
+export const TEXT = 'own:text';
+/** A form that is not a shape of the library: drawn or put together in the Shape Studio, or a text of one's own. */
+export const isCustom = (shape) => shape === PATH || shape === CLOUD || shape === TEXT;
 
 /** A path has at most this many corners. */
 export const MAX_NODES = 120;
@@ -45,6 +49,7 @@ export const formOf = (o) => {
   const form = { shape: o.shape, count: o.count, params: o.params };
   if (o.path) form.path = o.path;
   if (o.points) form.points = o.points;
+  if (o.words) form.words = o.words;
   if (o.deform && o.deform.length) form.deform = o.deform;
   return form;
 };
@@ -56,6 +61,7 @@ export const isShaped = (o) => isCustom(o.shape) || !!(o.deform && o.deform.leng
 export function formName(form) {
   if (form.shape === PATH) return form.path && form.path.closed ? 'Drawn shape' : 'Drawn line';
   if (form.shape === CLOUD) return 'Points';
+  if (form.shape === TEXT) return (form.words && form.words.text) || 'Text';
   const def = SHAPE_BY_ID[form.shape];
   return def ? def.name : 'Particle';
 }
@@ -82,6 +88,7 @@ export function formKey(form) {
     const path = form.path || {};
     key += `${path.closed ? 'c' : 'o'}${path.smooth ? 's' : 'l'}${path.mode || 'line'}${fingerprint(path.nodes || [])}`;
   } else if (form.shape === CLOUD) key += fingerprint(form.points || []);
+  else if (form.shape === TEXT) key += JSON.stringify(form.words || {});
   else key += JSON.stringify(form.params || {});
   if (form.deform && form.deform.length) key += `|${JSON.stringify(form.deform)}`;
   return key;
@@ -163,6 +170,7 @@ function pathPoints(path, count) {
 export function basePoints(form) {
   if (form.shape === PATH) return form.path && form.path.nodes && form.path.nodes.length ? pathPoints(form.path, form.count) : [[0, 0, 0]];
   if (form.shape === CLOUD) return form.points && form.points.length ? form.points.slice(0, MAX_POINTS) : [[0, 0, 0]];
+  if (form.shape === TEXT) return textPoints(form.words, form.count);
   return shapePoints(form.shape, form.count, form.params);
 }
 
@@ -220,6 +228,13 @@ export function sanitizePoints(raw) {
   return points.length ? points : null;
 }
 
+/** The text of a text form as loaded from a file, as it can be written; null when nothing of it can. */
+export function sanitizeWords(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const text = cleanText(o.text);
+  return text ? { text, style: styleFor(text, o.style) } : null;
+}
+
 /**
  * A form as loaded from a file, with every field present and inside its
  * limits: { shape, count, params } and, where it has them, path, points and
@@ -236,6 +251,11 @@ export function sanitizeForm(raw) {
     const points = sanitizePoints(o.points);
     if (!points) return null;
     Object.assign(out, { shape: CLOUD, count: points.length, params: {}, points });
+  } else if (o.shape === TEXT) {
+    const words = sanitizeWords(o.words);
+    if (!words) return null;
+    const count = Number.isFinite(Number(o.count)) && o.count !== null && o.count !== '' ? Number(o.count) : textCount(words.text, words.style);
+    Object.assign(out, { shape: TEXT, count: clamp(Math.round(count), textMin(words), MAX_COUNT), params: {}, words });
   } else {
     const def = SHAPE_BY_ID[o.shape];
     if (!def) return null;

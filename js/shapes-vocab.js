@@ -354,5 +354,5 @@ const VOCAB_TEXTS = taken;
 /** Where the long words of the lists break: [[word in small letters, how many letters stand before the break], ...]. */
 const VOCAB_BREAKS = breaks;
 
-return { VOCAB_BREAKS, VOCAB_LISTS, VOCAB_SHAPES, VOCAB_TEXTS, breakAt, countFor, noteBreaks, phrase, slug, writable };
+return { VOCAB_BREAKS, VOCAB_LISTS, VOCAB_SHAPES, VOCAB_TEXTS, breakAt, countFor, glyphOf, noteBreaks, phrase, slug, writable };
 });
