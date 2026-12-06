@@ -921,3 +921,52 @@ test('ready-made effects: two in one scene, a link carries them, and the page li
   assert.ok(html.includes(`<b>Examples</b> has ${READY.length} finished effects to drop into your scene and change`), 'the About window says how many');
   assert.ok(read('css/style.css').includes('.menu-grid {'));
 });
+
+// ---------------------------------------------------------------- the page on a phone
+
+test('the page on a phone: one screen, the 3D view in sight, one part at a time, and words for fingers', () => {
+  const css = read('css/style.css');
+  const app = read('js/app.js');
+  const html = read('index.html');
+  // the small screen: a grid as high as the window that never scrolls; the bar slides sideways; the parts are sheets
+  const from = css.indexOf('@media (max-width: 900px) {\n  html { overflow: hidden; }');
+  assert.ok(from > 0, 'the rules for a small screen');
+  const small = css.slice(from, css.indexOf('@keyframes sheet-up'));
+  assert.ok(/body \{\s*display: grid;[^}]*height: 100dvh; overflow: hidden;/.test(small), 'the page is as high as the window and does not scroll');
+  assert.ok(small.includes('.tools, .actions { flex-wrap: nowrap;') && small.includes('overflow-x: auto;'), 'the two rows of the bar slide sideways');
+  assert.ok(!/mask-image/.test(small), 'no mask on the bar: it would hide the menu of Examples that hangs from it');
+  assert.ok(small.includes('#examples-menu { position: fixed;'), 'the menu lies over the page, not inside the sliding row');
+  assert.ok(/#left, #inspector \{\s*grid-area: 4 \/ 1 \/ 5 \/ 3;[^}]*height: 46dvh; overflow-y: auto;/.test(small), 'a part is a sheet under the 3D view that scrolls by itself');
+  assert.ok(small.includes('.stage { grid-area: 2 / 1 / 3 / 2; min-height: 120px; }'), 'the 3D view keeps a height');
+  assert.ok(small.includes('(orientation: landscape) and (max-height: 560px)') && small.includes('grid-area: 2 / 2 / 5 / 3;'), 'held sideways the part stands beside the 3D view');
+  assert.ok(small.includes('#play { order: -3; }') && small.includes('#export { order: -4; }'), 'what is used most comes first in the rows');
+  // (the slide-in moves up and down only: a move to the side would make the page wider, and a phone zooms out then)
+  assert.ok(css.includes('@keyframes sheet-up { from { transform: translateY(48px); opacity: 0.4; } }') && !css.includes('translateX(48px)'));
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { #left, #inspector { animation: none !important; } }'));
+  // the wide window is as it was: the bar in one row down to 1150 px
+  assert.ok(css.includes('.tools, .actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }'));
+
+  // one part at a time
+  const one = app.slice(app.indexOf('function onePanel(keepOpen = null) {'), app.indexOf('function measureAddPart() {'));
+  assert.ok(one.includes('if (!isSmall()) return;'), 'only on a small screen');
+  assert.ok(one.includes('if (slides(panel.id) !== slides(stays) && window.innerHeight >= ROOMY) continue;'), 'a high window keeps the timeline with one part');
+  assert.ok(one.includes('keep(`panel.${panel.id}`, false);'), 'and the page remembers it');
+  const show = app.slice(app.indexOf('function showPanel(id, on = !shown[id]) {'), app.indexOf('function panelOfKey(e) {'));
+  assert.ok(show.includes('if (on) onePanel(id);') && show.indexOf('if (on) onePanel(id);') < show.indexOf('applyPanels();'), 'opening one shuts the others first');
+  assert.ok(app.includes("window.matchMedia('(max-width: 900px)').addEventListener('change', () => { onePanel(); applyPanels(); });"), 'also when the window gets narrow');
+
+  // fingers: the line in the 3D view, the switch for several, the list of what fingers do
+  assert.ok(html.includes('<div class="hint" id="hint">'));
+  assert.ok(html.includes('<button id="several" type="button" aria-pressed="false"'), 'the switch is on the page');
+  assert.ok(html.indexOf('id="several"') < html.indexOf('id="group"') && html.indexOf('id="several"') > html.indexOf('id="cat-scene"'), 'above the Scene list, next to Group');
+  assert.ok(css.includes('#several { display: none; }') && css.includes('body.touch #several { display: inline-block; }'), 'in sight where a finger points');
+  assert.ok(app.includes("let byFinger = window.matchMedia('(pointer: coarse)').matches;"));
+  assert.ok(app.includes("if (e.pointerType === 'touch' && !byFinger) pointerIs(true);") && app.includes("else if (e.pointerType === 'mouse' && byFinger) pointerIs(false);"), 'it follows what was used last');
+  assert.ok(app.includes("? ['One finger turns the view \\u00b7 two fingers slide and zoom \\u00b7 tap to select']"), 'the line speaks of fingers');
+  assert.ok(app.includes('const howClicked = (e) => ({ add: e.ctrlKey || e.metaKey || several, range: e.shiftKey });'), 'Several adds in the list');
+  assert.ok(app.includes('onPick: (id, how = {}) => pick(id, { ...how, add: !!how.add || several }),'), 'and in the 3D view');
+  assert.ok(app.includes("if (!shown.scene) setSeveral(false);") && app.includes('if (!finger) setSeveral(false);'), 'never on out of sight');
+  assert.ok(app.includes("byFinger ? category('fingers', 'With your fingers', ["), 'what fingers do is listed where the keyboard is');
+  assert.ok(read('js/viewport.js').includes("gizmo.setSize(window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1.25 : 0.9);"), 'bigger arrows for a finger');
+  assert.ok(html.includes('<li><b>Phones and tablets.</b> The page is one screen:'), 'the About window says what there is');
+});

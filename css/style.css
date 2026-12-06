@@ -176,6 +176,10 @@ input[type="color"] {
 .cat { border-top: 1px solid var(--line); }
 .cat:first-child { border-top: 0; }
 .cat-bar { display: flex; align-items: center; gap: 8px; }
+/* "Several" stands for the Ctrl key where a finger points: every tap adds to what is selected */
+#several { display: none; }
+body.touch #several { display: inline-block; }
+#several[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .cat-bar .cat-head { flex: 1; }
 .cat-bar > button:not(.cat-head) { padding: 3px 10px; font-size: 12.5px; }
 .cat-head {
@@ -286,8 +290,8 @@ input[type="color"] {
   background: #000a; border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; pointer-events: none;
 }
 @container (min-width: 820px) { .playing { top: 16px; } }
-/* a 3D view as narrow as a phone: no room for the line about the mouse (and a phone has none) */
-@container (max-width: 599px) { .hint { display: none; } }
+/* a 3D view as narrow as a phone: no room for the line about the mouse. The line about fingers is shorter, and stays */
+@container (max-width: 599px) { body:not(.touch) .hint { display: none; } .hint { max-width: calc(100% - 132px); font-size: 11px; line-height: 1.3; } }
 /* (in the middle, as wide as its words, with no lone last word, and above the button in the corner) */
 .toast {
   position: absolute; left: 12px; right: 12px; bottom: 64px; width: fit-content; max-width: 720px; margin: 0 auto; text-wrap: pretty;
@@ -593,26 +597,72 @@ dialog::backdrop { background: #000a; }
 }
 
 /* ---------- small screens ---------- */
+/*
+ * A phone or a small tablet. The page is one screen and never scrolls:
+ *   - the top bar is two rows that slide sideways, what is used most first;
+ *   - the 3D view has all the room that is left, and stays in sight whatever is open;
+ *   - one part is open at a time (js/app.js sees to that): it slides up under the 3D view and scrolls
+ *     by itself. On a phone held sideways it comes in from the right instead.
+ */
 @media (max-width: 900px) {
-  body { overflow: auto; }
-  /* one column: the 3D view, the timeline right under it, then the two panels */
+  html { overflow: hidden; } /* (with the body: a part that slides in is cut at the edge, and never makes the page wider or longer) */
+  body {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto;
+    height: 100vh; height: 100dvh; overflow: hidden;
+  }
   .layout { display: contents; }
-  .stage { order: 1; flex: none; height: 52vh; height: max(260px, 52dvh); }
-  /* nothing open: the 3D view has the whole height */
-  body.bare .stage { flex: 1 1 auto; height: auto; min-height: 260px; }
-  .timeline { order: 2; }
-  #left { order: 3; }
-  #inspector { order: 4; }
-  #left, #inspector { flex: none; width: auto; border: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .topbar { grid-area: 1 / 1 / 2 / 3; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 5px; padding: 6px 0 6px 6px; min-width: 0; }
+  .tools, .actions { flex-wrap: nowrap; gap: 4px; margin: 0; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .tools::-webkit-scrollbar, .actions::-webkit-scrollbar { display: none; }
+  /* (the right end fades: there is more to slide into view. At the very end the fade stands behind the last button) */
+  .tools::after, .actions::after {
+    content: ''; flex: none; position: sticky; right: 0; z-index: 1; width: 26px; align-self: stretch; pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--panel) 85%);
+  }
+  .topbar button, .topbar .check, .topbar .pill, .topbar .seg, .topbar .menu-wrap { flex: none; font-size: 14px; }
+  .topbar button { padding: 7px 10px; } /* (a finger needs more than a mouse) */
+  .topbar .sep { display: none; }
+  #scenes .long { display: none; }
+  #scenes .short { display: inline; }
+  #export .long { display: none; }
+  #play { order: -3; }
+  #undo, #redo { order: -2; }
+  #count { order: -5; }
+  #export { order: -4; }
+  .actions .menu-wrap { order: -3; }
+  .stage { grid-area: 2 / 1 / 3 / 2; min-height: 120px; }
+  .timeline { grid-area: 3 / 1 / 4 / 3; min-width: 0; }
+  #left, #inspector {
+    grid-area: 4 / 1 / 5 / 3; width: auto; min-width: 0; height: 46vh; height: 46dvh; overflow-y: auto; overscroll-behavior: contain;
+    border: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -10px 26px #0009; z-index: 4;
+    animation: sheet-up 0.2s ease-out;
+  }
+  /* (one scroller, the sheet itself: the lists in it are as long as they are) */
+  #left > .cat > .cat-body, #left > #cat-scene.open > .cat-body { overflow: visible; }
   .shape-groups, .shape-tabs { gap: 4px; }
-  .shape-groups button, .shape-tabs button { padding: 6px 10px; } /* (a finger needs more than a mouse) */
-  .shape-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); max-height: 300px; }
-  .actions { margin-left: 0; }
+  .shape-groups button, .shape-tabs button { padding: 6px 10px; }
+  .shape-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); max-height: none; }
   .tl-scroll { height: 106px; }
   /* full-width panels: keep the pictures and swatches a sensible size */
   .tex-grid { grid-template-columns: repeat(auto-fill, 52px); }
   .swatches { grid-template-columns: repeat(auto-fill, 32px); }
+  #examples-menu { position: fixed; left: 8px; right: 8px; width: auto; max-width: none; }
+  body.sheet .hint { display: none; }
 }
+/* held sideways there is no height to share: the part that is open stands beside the 3D view */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 560px) {
+  /* (and the bar is one row: its two halves slide each by itself) */
+  .topbar { flex-direction: row; align-items: center; padding-right: 0; }
+  .tools, .actions { flex: 1 1 50%; }
+  .stage { grid-area: 2 / 1 / 3 / 2; }
+  .timeline { grid-area: 3 / 1 / 4 / 2; }
+  #left, #inspector {
+    grid-area: 2 / 2 / 5 / 3; width: min(46vw, 400px); height: auto; border-top: 0; border-left: 1px solid var(--line); border-radius: 14px 0 0 0;
+    box-shadow: -10px 0 26px #0009;
+  }
+}
+@keyframes sheet-up { from { transform: translateY(48px); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { #left, #inspector { animation: none !important; } }
 
 /* ---------- the Code window: nodes joined by Run wires ---------- */
 #code-dialog {

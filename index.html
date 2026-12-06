@@ -6,7 +6,7 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=ba4d6728">
+<link rel="stylesheet" href="css/style.css?v=1f6ae2d4">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
   Every script is asked for with its version in its address. A browser keeps the files of a page
@@ -15,7 +15,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=c3a3d773",
+  "./js/app.js": "./js/app.js?v=43c36633",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -92,7 +92,7 @@
   "./js/share.js": "./js/share.js?v=7dc02c14",
   "./js/timeline.js": "./js/timeline.js?v=3ca37f7c",
   "./js/ui.js": "./js/ui.js?v=c34b0556",
-  "./js/viewport.js": "./js/viewport.js?v=1250586e",
+  "./js/viewport.js": "./js/viewport.js?v=a885dc37",
   "./js/writing.js": "./js/writing.js?v=beb6f720",
   "./vendor/OrbitControls.js": "./vendor/OrbitControls.js?v=e9c4f268",
   "./vendor/TransformControls.js": "./vendor/TransformControls.js?v=c37314f3",
@@ -106,7 +106,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = 'a7500dea4125';
+  var mine = 'b16ffcb78914';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -190,6 +190,7 @@
         <button class="cat-head" type="button" title="Close (2)">
           <span class="chev" aria-hidden="true"></span><span class="cat-title">Scene</span><span class="cat-sum" id="scene-name"></span>
         </button>
+        <button id="several" type="button" aria-pressed="false" title="Every tap adds to what is selected, or takes it out again: what Ctrl+click does with a mouse">Several</button>
         <button id="group" title="Put what is selected into a group (Ctrl+G). Ctrl+click selects several." disabled>Group</button>
       </div>
       <div class="cat-body">
@@ -213,7 +214,7 @@
     <div class="docks docks-bottom" role="group" aria-label="Open or close: timeline">
       <button id="show-timeline" class="dock" aria-pressed="false" title="When things appear and how they move (4)"><svg class="dock-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.9"/><path d="M8 4.7V8l2.3 1.5"/></svg>Timeline</button>
     </div>
-    <div class="hint">Drag to look around &middot; right-drag to slide &middot; wheel to zoom &middot; click to select<span class="hint-more"> &middot; Ctrl+click for several</span></div>
+    <div class="hint" id="hint">Drag to look around &middot; right-drag to slide &middot; wheel to zoom &middot; click to select<span class="hint-more"> &middot; Ctrl+click for several</span></div>
     <div class="playing" id="playing" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     <div class="fatal" id="fatal" hidden></div>
@@ -373,7 +374,7 @@
       <li><b>A picture becomes particles.</b> &ldquo;+ A picture&rdquo; in Add takes a small picture file and builds it from particles in its own colours.</li>
       <li><b>The game&rsquo;s own effects.</b> Firecrackers, auras and the other ready-made effects of Bloxd can be placed in a scene.</li>
       <li><b>Ready-made effects.</b> <b>Examples</b> has 22 finished effects to drop into your scene and change: an explosion, fireworks, a level-up, a healing circle, rain, snow, a countdown and more.</li>
-      <li><b>Phones and tablets.</b> The parts of the page slide over the 3D view, and the hints speak of fingers.</li>
+      <li><b>Phones and tablets.</b> The page is one screen: the top bar is two rows that slide sideways, and the part you open slides up under the 3D view, which stays in sight. The hints speak of fingers, and &ldquo;Several&rdquo; above the Scene list selects more than one thing without a Ctrl key.</li>
     </ul>
     <h3>Something wrong, or a wish?</h3>
     <p class="dialog-text"><a id="about-report" href="https://github.com/EPICOO00000/Bloxd-Particle-studio/issues/new" target="_blank" rel="noopener">Report a problem or ask for a shape</a> (on GitHub; it needs a free account). Say what you did and what you saw, and paste a share link of the scene if you can.</p>

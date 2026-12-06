@@ -146,6 +146,15 @@ const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : '
 const isSmall = () => window.matchMedia('(max-width: 900px)').matches;
 /** There is a mouse: a pointer can rest on something. */
 const canHover = () => window.matchMedia('(hover: hover)').matches;
+/**
+ * A finger does the pointing (a phone, a tablet): the page then speaks of fingers and taps, and shows the
+ * switch "Several", which stands for the Ctrl key. It follows what was used last: see pointerIs().
+ */
+let byFinger = window.matchMedia('(pointer: coarse)').matches;
+/** "Several" is on: a click or a tap adds to what is selected, or takes it out again. */
+let several = false;
+/** How more than one thing gets selected, in the words of what is in hand. */
+const severalWay = () => (byFinger ? 'switch on "Several" above the Scene list and tap them' : 'Ctrl+click');
 
 function starterScene() {
   return [
@@ -453,7 +462,7 @@ function tinted(texture, color, px) {
 }
 
 /** Ctrl adds to what is selected, Shift takes everything from the last one to this one. */
-const howClicked = (e) => ({ add: e.ctrlKey || e.metaKey, range: e.shiftKey });
+const howClicked = (e) => ({ add: e.ctrlKey || e.metaKey || several, range: e.shiftKey });
 
 /** The scene list: groups first, what is in them under them. A closed group hides what it holds. */
 function renderList() {
@@ -669,8 +678,11 @@ function mirrorSelected(axis) {
 }
 
 function groupSelected() {
-  if (!state.selection.length) return toast('Select the objects for the group first. Ctrl+click selects several.');
+  if (!state.selection.length) {
+    return toast(`Select the objects for the group first. ${byFinger ? 'With "Several" switched on above the Scene list, every tap selects one more.' : 'Ctrl+click selects several.'}`);
+  }
   const made = groupNodes(state.objects, state.selection);
+  setSeveral(false); // (they are one now)
   return take(made, { ids: [made.id], say: 'Group made. Move, turn or resize it and everything in it comes along.' });
 }
 
@@ -1323,8 +1335,8 @@ function arrangeSection(nodes) {
   return category('arrange', 'Group and mirror', [
     row('In group', into),
     note(groups.length
-      ? 'Or drag it onto a group in the Scene list. For a new group: select the objects (Ctrl+click) and press Group.'
-      : 'There is no group yet. To make one: select the objects (Ctrl+click) and press Group above the Scene list.'),
+      ? `${byFinger ? '' : 'Or drag it onto a group in the Scene list. '}For a new group: select the objects (${severalWay()}) and press Group.`
+      : `There is no group yet. To make one: select the objects (${severalWay()}) and press Group above the Scene list.`),
     row('Mirror copy', h('div', { class: 'buttons tight' }, SIDES.map(([name, axis], i) => h('button', {
       title: `${name}: a twin on the other side`, 'data-mirror': axis, onclick: () => mirrorSelected(i),
     }, axis)))),
@@ -1545,13 +1557,22 @@ const KEYBOARD = [
   ['1, 2, 3, 4', 'open or close Add, Scene, Settings, Timeline'],
 ];
 
+/** The same for a screen that is touched. */
+const FINGERS = [
+  ['One finger', 'in the 3D view: turn the view'], ['Two fingers', 'slide the view; apart or together: nearer or further'],
+  ['Tap', 'select; in a group: the group first, tap again for what is in it'], ['Drag an arrow', 'move, turn or resize what is selected'],
+  ['Several', 'the switch above the Scene list: every tap adds to what is selected. For groups and for Morph'],
+  ['Top bar', 'its two rows slide sideways: there are more buttons to the right'],
+  ['Coloured buttons', 'in the corners of the 3D view: open or close Add, Scene, Settings and Timeline, one at a time'],
+];
+
 function nothingSelected() {
   return [
     h('div', { class: 'ins-head' },
       h('h2', {}, 'How it works'),
       h('ol', { class: 'steps' },
         h('li', {}, 'Press ', h('b', {}, '+ Add'), ' and pick a particle or a shape. Or open one of the ', h('b', {}, 'Examples'), ' at the top.'),
-        h('li', {}, h('b', {}, 'Click'), ' it in the 3D view and drag the arrows to move it. Its settings appear here, in categories that open when you click them.'),
+        h('li', {}, h('b', {}, byFinger ? 'Tap' : 'Click'), ` it in the 3D view and drag the arrows to move it. Its settings appear here, in categories that open when you ${byFinger ? 'tap' : 'click'} them.`),
         h('li', {}, h('b', {}, 'Export code'), ', paste it into a code block in Bloxd and click the block.')),
       note('The coloured buttons in the corners of the 3D view open and close the parts of the page: + Add, Scene, Settings and Timeline. Shut, they leave the whole window to the 3D view.')),
     category('show', 'Whole show', [
@@ -1564,14 +1585,19 @@ function nothingSelected() {
     category('tips', 'Tips', [
       note('The crate in the middle is your code block. Everything appears in the game exactly where you see it around the block. One grid square is one block. Y is up.'),
       note(h('b', {}, 'Timing: '), 'open the Timeline and drag the bar of an object to make it appear later. To make it move: click it, click a later time on the row of numbers, press Add key and move it.'),
-      note(h('b', {}, 'Groups: '), 'select several objects (Ctrl+click), press Group, and they move, turn and resize as one. A wing is a group; so is a whole dragon.'),
+      note(h('b', {}, 'Groups: '), `select several objects (${severalWay()}), press Group, and they move, turn and resize as one. A wing is a group; so is a whole dragon.`),
       note(h('b', {}, 'Ready-made moves: '), 'Flap, Pulse, Spin, Orbit and more work out the keys for you. Select something and open that category.'),
       note(h('b', {}, 'Repeat: '), 'under Time, an object or a whole group can be played again and again, for fire, smoke or rain.'),
       note(h('b', {}, 'Array: '), 'select something and press Array at the top, or the key A, for copies of it in a row, a grid or a ring.'),
       note(h('b', {}, 'Shape Studio: '), 'select a shape and press Shape Studio at the top, or the key S, to bend, twist, inflate and pull it, or to move its points one by one. "Draw your own shape" in Add starts a line of your own.'),
-      note(h('b', {}, 'Morph: '), 'select a shape, Ctrl+click a second one and press Morph at the top, or the key M: the first turns into the second.'),
+      note(h('b', {}, 'Morph: '), byFinger
+        ? 'switch on "Several" above the Scene list, tap a shape and then a second one, and press Morph at the top: the first turns into the second.'
+        : 'select a shape, Ctrl+click a second one and press Morph at the top, or the key M: the first turns into the second.'),
       note(h('b', {}, 'Code: '), 'press Code at the top, or the key C, to say when and where the scene plays in the game: when a player clicks, joins, hits a mob, types a command. With nodes, or with code of your own.'),
     ]),
+    byFinger ? category('fingers', 'With your fingers', [
+      h('dl', { class: 'keys' }, FINGERS.map(([keys, does]) => [h('dt', {}, keys), h('dd', {}, does)])),
+    ], { open: true }) : null,
     category('keyboard', 'Keyboard and mouse', [
       h('dl', { class: 'keys' }, KEYBOARD.map(([keys, does]) => [h('dt', {}, keys), h('dd', {}, does)])),
     ]),
@@ -2119,7 +2145,7 @@ function morphSection() {
 function morphTool() {
   if (!morphPair()) {
     toast(`Morph turns one shape into another. ${state.objects.filter((o) => !isGroup(o)).length < 2
-      ? 'Add two shapes first.' : 'Select the shape that changes, then Ctrl+click the shape it turns into.'}`);
+      ? 'Add two shapes first.' : byFinger ? 'Switch on "Several" above the Scene list, tap the shape that changes, then the shape it turns into.' : 'Select the shape that changes, then Ctrl+click the shape it turns into.'}`);
     return;
   }
   $('#toast').hidden = true;
@@ -3118,10 +3144,12 @@ function bindExamples() {
     button.setAttribute('aria-expanded', String(!menu.hidden));
     button.blur();
     // it hangs from the right end of the button; in a narrow window it is pushed back inside
-    menu.style.right = '0px';
+    menu.style.right = isSmall() ? '' : '0px';
+    // (on a small screen the bar it hangs from slides sideways: there the menu is laid over the page, under the bar)
+    menu.style.top = isSmall() ? `${Math.round(button.getBoundingClientRect().bottom + 6)}px` : '';
     menu.style.maxHeight = '';
     const { left, top } = menu.getBoundingClientRect();
-    if (!menu.hidden && left < 8) menu.style.right = `${left - 8}px`;
+    if (!menu.hidden && !isSmall() && left < 8) menu.style.right = `${left - 8}px`;
     // (and it ends above the lower edge of the window: what does not fit is reached by scrolling)
     if (!menu.hidden) menu.style.maxHeight = `${Math.max(160, window.innerHeight - top - 8)}px`;
   };
@@ -3402,7 +3430,8 @@ function bindShapePicker() {
       }
     } else if (OWN_TABS[tab]) {
       list.forEach(add);
-      if (!list.length) cells.push(h('p', { class: 'shape-wait muted' }, OWN_TABS[tab].empty));
+      // (a finger cannot point without pressing: there every shape shows its star)
+      if (!list.length) cells.push(h('p', { class: 'shape-wait muted' }, tab === 'fav' && byFinger ? 'Nothing here yet. Tap the star in the corner of a shape: it is kept here.' : OWN_TABS[tab].empty));
     } else {
       // in a tab, a heading stands before the first shape of each kind (shapesIn gives them in that order)
       const kinds = [];
@@ -3673,10 +3702,33 @@ function applyPanels() {
     }
     $(panel.button).setAttribute('aria-pressed', String(on));
   }
-  // nothing open: on a small screen the 3D view takes the whole height
   document.body.classList.toggle('bare', !PANELS.some((p) => shown[p.id]));
+  // (a part that slides up on a small screen leaves little of the 3D view: the line about fingers goes)
+  document.body.classList.toggle('sheet', PANELS.some((p) => p.id !== 'timeline' && shown[p.id]));
+  if (!shown.scene) setSeveral(false); // (its switch is out of sight: it would add to the selection unseen)
   if (shown.add) pickerShown(); // (the shape library is made when it is first looked at)
   measureAddPart();
+}
+
+/** A window so high has room for the timeline and one more part, also where it is narrow (a tablet held upright). */
+const ROOMY = 900;
+
+/**
+ * A small screen has room for the 3D view and one part: Add, Scene or Settings, which slide up under the
+ * 3D view. The timeline is shut as well, unless the window is high enough for both.
+ * `keepOpen`: the part that stays; without it, the first one that is open.
+ */
+function onePanel(keepOpen = null) {
+  if (!isSmall()) return;
+  const slides = (id) => id !== 'timeline';
+  const open = PANELS.filter((p) => shown[p.id]);
+  const stays = keepOpen || (open.find((p) => slides(p.id)) || open[0] || {}).id;
+  for (const panel of open) {
+    if (panel.id === stays) continue;
+    if (slides(panel.id) !== slides(stays) && window.innerHeight >= ROOMY) continue; // the timeline and one part: both fit
+    shown[panel.id] = false;
+    keep(`panel.${panel.id}`, false);
+  }
 }
 
 /**
@@ -3700,14 +3752,15 @@ function showPanel(id, on = !shown[id]) {
   if (!panel || shown[id] === on) return;
   shown[id] = on;
   keep(`panel.${id}`, on);
+  if (on) onePanel(id);
   applyPanels();
   if (id === 'timeline') keyPressed = false; // (Delete is for what can be seen: not for a key clicked before the timeline went)
   if (!on) return;
   // what could not be laid out while it was out of sight
   if (id === 'timeline' && timeline) timeline.reveal();
   if (id === 'scene') showSelectedRow();
-  // one column on a small screen: the part that opened may be below the edge
-  if (isSmall()) $(panel.el).scrollIntoView({ block: 'nearest' });
+  // a small screen: the part slides up from its top, whatever it was scrolled to before
+  if (isSmall()) $(panel.within || panel.el).scrollTop = 0;
 }
 
 /**
@@ -3728,7 +3781,40 @@ function bindPanels() {
     const head = panel.within ? $(panel.el).querySelector('.cat-head') : null;
     if (head) head.onclick = () => showPanel(panel.id, false);
   }
+  onePanel();
   applyPanels();
+  // the window gets as narrow as a phone (or a phone is turned): one part at a time from then on
+  window.matchMedia('(max-width: 900px)').addEventListener('change', () => { onePanel(); applyPanels(); });
+  $('#several').onclick = () => {
+    setSeveral(!several);
+    $('#several').blur();
+    if (several) toast('Several: every tap, in the list or in the 3D view, adds to what is selected. Tap one again to take it out.');
+  };
+  pointerIs(byFinger);
+  // (a laptop with a touch screen has both: the page speaks of what was used last)
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && !byFinger) pointerIs(true);
+    else if (e.pointerType === 'mouse' && byFinger) pointerIs(false);
+  }, { capture: true, passive: true });
+}
+
+/** Switch "Several" on or off. */
+function setSeveral(on) {
+  several = !!on;
+  $('#several').setAttribute('aria-pressed', String(several));
+}
+
+/**
+ * What points: a finger or a mouse. The line in the corner of the 3D view says what each does, and the switch
+ * "Several" is there for fingers. (Nothing else is drawn again here: a button that is being pressed stays.)
+ */
+function pointerIs(finger) {
+  byFinger = finger;
+  document.body.classList.toggle('touch', finger);
+  $('#hint').replaceChildren(...(finger
+    ? ['One finger turns the view \u00b7 two fingers slide and zoom \u00b7 tap to select']
+    : ['Drag to look around \u00b7 right-drag to slide \u00b7 wheel to zoom \u00b7 click to select', h('span', { class: 'hint-more' }, ' \u00b7 Ctrl+click for several')]));
+  if (!finger) setSeveral(false);
 }
 
 /** What the list in the About window is about. A new one puts the dot on the "?" until the window was opened. */
@@ -4060,7 +4146,7 @@ async function start() {
 
   try {
     viewport = createViewport($('#view'), images, TEXTURES, {
-      onPick: pick,
+      onPick: (id, how = {}) => pick(id, { ...how, add: !!how.add || several }),
       // Only what the drag changes is written. (The angles the handles report are
       // the same rotation, but not the same numbers: a typed 360 would come back as 0.)
       onTransform: (t) => edit((o) => setPose(o, (k) => {
