@@ -15,10 +15,10 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=816c45fd",
+  "./js/app.js": "./js/app.js?v=c689518f",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
-  "./js/codegen.js": "./js/codegen.js?v=0db067ef",
+  "./js/codegen.js": "./js/codegen.js?v=6328202a",
   "./js/deform.js": "./js/deform.js?v=b3e5a862",
   "./js/edits.js": "./js/edits.js?v=b8992301",
   "./js/examples-data.js": "./js/examples-data.js?v=724fab64",
@@ -30,7 +30,8 @@
   "./js/moves.js": "./js/moves.js?v=65b3b429",
   "./js/nodes.js": "./js/nodes.js?v=b894d335",
   "./js/picture.js": "./js/picture.js?v=eb4b5564",
-  "./js/scene.js": "./js/scene.js?v=9c8a13b5",
+  "./js/presets.js": "./js/presets.js?v=eef1f35f",
+  "./js/scene.js": "./js/scene.js?v=b92376f2",
   "./js/shades.js": "./js/shades.js?v=4f432ec7",
   "./js/shape-build.js": "./js/shape-build.js?v=85556960",
   "./js/shape-kit.js": "./js/shape-kit.js?v=2546791d",
@@ -104,7 +105,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = 'e8d367191279';
+  var mine = '807a29fc65b3';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -173,6 +174,7 @@
           <button id="add-draw" title="A line of your own: drag its corners in the 3D view (Shape Studio)">+ Draw your own shape</button>
           <button id="add-text" title="Any word, name or sentence, written with particles">+ Write your own text</button>
           <button id="add-picture" title="Pixel art, a logo, an emoji: a small picture built from particles in its own colours">+ A picture</button>
+          <button id="add-effect" title="One of the game's own effects: a firecracker, the rings of a potion, what a mob shows. The code plays it where you put it">+ A game effect</button>
         </div>
         <h3>Shapes <small>made of many particles</small></h3>
         <input id="shape-search" type="search" placeholder="Search shapes" aria-label="Search shapes" autocomplete="off" spellcheck="false">

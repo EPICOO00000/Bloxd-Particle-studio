@@ -17,6 +17,8 @@ import {
   colourName, pictureSize, pictureObjects, pictureName,
 } from '../js/picture.js';
 import { MAX_POINTS } from '../js/deform.js';
+import { PRESET_IDS, PRESET_GROUPS, FIRST_PRESET, BOX_MIN, BOX_MAX, BOX_DOTS, isPreset, presetName, presetColor, boxOf } from '../js/presets.js';
+import { sceneTree, presetBox } from '../js/scene.js';
 import { bakeForm, morphNodes } from '../js/edits.js';
 import { MAX_COUNT } from '../js/shapes.js';
 import {
@@ -39,12 +41,14 @@ function runExport(objects, options = {}) {
     assert.ok(/^[\x20-\x7e\n]*$/.test(part.code), `part ${i + 1}: only plain ASCII`);
     const got = [];
     // (World Code draws on a timer, and a function is called: here, once)
-    const more = options.target === 'world' ? '\ntick(1e9)' : options.target === 'function' ? '\npsPlay([10, 20, -30], [1, 0, 0])' : '';
+    const more = options.target === 'world' ? '\ntick(1e9)' : options.target === 'function' ? `\npsPlay([10, 20, -30], ${options.facing || '[1, 0, 0]'})` : '';
     vm.runInNewContext(`var tick\n${part.code}${more}`, { thisPos: [ORIGIN[0], ORIGIN[1] + i, ORIGIN[2]], api: { playParticleEffect: (o) => got.push(JSON.parse(JSON.stringify(o))) } }, { timeout: 5000 });
-    assert.equal(got.length, part.particles, `part ${i + 1}: the number of particles it says`);
+    // (one of the game's own effects is no particle of the studio's)
+    assert.equal(got.filter((call) => !call.presetId).length, part.particles, `part ${i + 1}: the number of particles it says`);
     calls.push(...got);
   });
-  assert.equal(calls.length, result.particles);
+  assert.equal(calls.filter((call) => !call.presetId).length, result.particles);
+  assert.equal(calls.filter((call) => call.presetId).length, result.effects);
   return { result, calls };
 }
 
@@ -697,4 +701,128 @@ test('a picture: the page has the button and the window', () => {
   const bind = app.slice(app.indexOf('async function pictureDots'), app.indexOf('function bindUi()'));
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(bind), 'nothing is sent');
   assert.ok(/A picture becomes particles/.test(html.slice(html.indexOf('id="about-news"'))));
+});
+
+// ---------------------------------------------------------------- the game's own effects
+
+test('game effects: every one of the game is known by its name', () => {
+  assert.equal(PRESET_IDS.length, 121);
+  assert.equal(new Set(PRESET_IDS).size, 121);
+  assert.ok(PRESET_IDS.every((id) => /^[a-z][A-Za-z]+$/.test(id)), 'names as the game writes them');
+  for (const id of ['aura', 'brainRot', 'stomp', 'mango', 'yellowFirecrackerSmall', 'defaultFirecrackerLarge', 'lightGrayFirecrackerSmall', 'mobTameSuccess', 'spawnCaughtMob',
+    'speedInner', 'speedOuter', 'healingPulseOuter', 'xRayVisionInner', 'nightVisionOuter', 'boardShopSuccess']) assert.ok(isPreset(id), id);
+  for (const no of ['Aura', 'explosion', '', null, undefined, 5, 'toString', 'constructor', 'glint']) assert.ok(!isPreset(no), String(no));
+  assert.ok(isPreset(FIRST_PRESET));
+  // the groups the page lists them in: every effect in exactly one, in the order of the game's list
+  assert.deepEqual(PRESET_GROUPS.map((g) => [g.name, g.ids.length]), [['Firecrackers', 34], ['Potions and powers', 64], ['Mobs', 16], ['Others', 7]]);
+  assert.deepEqual(PRESET_GROUPS.flatMap((g) => g.ids).sort(), PRESET_IDS.slice().sort());
+  assert.deepEqual(PRESET_GROUPS[3].ids, ['brainRot', 'stomp', 'fertiliser', 'bonemeal', 'boardShopSuccess', 'aura', 'mango']);
+  assert.ok(PRESET_GROUPS[1].ids.every((id, i) => id.endsWith(i % 2 ? 'Outer' : 'Inner')), 'inner and outer of each, side by side');
+  // what they are called on the page: words, and every name once
+  assert.deepEqual(['yellowFirecrackerLarge', 'lightGrayFirecrackerSmall', 'speedInner', 'xRayVisionOuter', 'mobTameSuccess', 'aura', 'brainRot', 'brainRotInner', 'spawnCaughtMob'].map(presetName),
+    ['Yellow firecracker, large', 'Light grey firecracker, small', 'Speed, inner', 'X-ray vision, outer', 'Mob tame success', 'Aura', 'Brain rot', 'Brain rot, inner', 'Spawn caught mob']);
+  assert.equal(new Set(PRESET_IDS.map(presetName)).size, 121);
+  // the colour of the mark: a firecracker has its own
+  assert.ok(PRESET_IDS.every((id) => /^#[0-9a-f]{6}$/.test(presetColor(id))));
+  assert.equal(new Set(PRESET_GROUPS[0].ids.filter((id) => id.endsWith('Large')).map(presetColor)).size, 17, 'seventeen colours of firecracker');
+  assert.equal(presetColor('redFirecrackerSmall'), presetColor('redFirecrackerLarge'));
+  assert.notEqual(presetColor('speedInner'), presetColor('mobCatch'));
+});
+
+test('game effects: an effect is a single particle with a name of the game, in files, links, the 3D view and the code', async () => {
+  const [fx] = scene(createObject('point', { id: 'e', preset: 'aura', pos: [0.5, 2, 0.5], scale: [1, 2, 1] }));
+  assert.equal(fx.preset, 'aura');
+  assert.equal(fx.shape, 'point');
+  assert.deepEqual(scene(...JSON.parse(JSON.stringify([fx]))), [fx], 'loading it again changes nothing');
+  // only a name the game knows, and only on a single particle
+  assert.ok(!('preset' in scene({ shape: 'point', preset: 'explosion' })[0]));
+  assert.ok(!('preset' in scene({ shape: 'point', preset: null })[0]));
+  assert.ok(!('preset' in scene({ shape: 'heart', preset: 'aura' })[0]), 'a shape is made of particles');
+  assert.ok(!('preset' in scene(createGroup({ id: 'g', preset: 'aura' }))[0]));
+  for (const shape of ['point', 'heart']) assert.ok(!('preset' in scene({ shape })[0]), 'an object without one has no such field');
+  // a link carries it
+  const data = { objects: [fx], export: {}, code: null };
+  const back = await readLink(payloadOf((await makeLink(data)).url));
+  assert.equal(back.objects[0].preset, 'aura');
+  assert.equal(sceneText(back), sceneText(shareData(data)));
+
+  // the box it plays in: around where it stands, its `scale` in blocks; never nothing, never huge, never turned
+  assert.deepEqual(presetBox(sceneTree([fx]), fx), { centre: [0.5, 2, 0.5], half: [0.5, 1, 0.5] });
+  assert.deepEqual(boxOf({ scale: [0, -3, 500] }), [BOX_MIN, 3, BOX_MAX]);
+  const turned = scene({ ...fx, rot: [0, 45, 30] })[0];
+  assert.deepEqual(presetBox(sceneTree([turned]), turned), { centre: [0.5, 2, 0.5], half: [0.5, 1, 0.5] });
+  // in a group: where the group puts it, as big as the group makes a block
+  const grouped = scene(createGroup({ id: 'g', pos: [3, 1, 0], scale: [2, 2, 2], rot: [0, 90, 0] }), createObject('point', { id: 'e', parent: 'g', preset: 'mango', pos: [1, 0, 0] }));
+  const box = presetBox(sceneTree(grouped), grouped[1]);
+  assert.deepEqual(box.half.map((v) => Number(v.toFixed(6))), [1, 1, 1]);
+  const ring = scene(grouped[0], createObject('point', { id: 'p', parent: 'g', pos: [1, 0, 0] }));
+  assert.deepEqual(box.centre.map((v) => Number(v.toFixed(6))), computeParticles(ring, null)[0].pos.map((v) => Number(v.toFixed(6))), 'where a particle at that place would be');
+
+  // the 3D view: a mark in the middle and dots at the corners and edges of the box, standing or playing
+  assert.equal(BOX_DOTS.length, 21);
+  assert.deepEqual(BOX_DOTS[0], [0, 0, 0]);
+  assert.equal(BOX_DOTS.filter((d) => d.every((v) => Math.abs(v) === 0.5)).length, 8, 'eight corners');
+  for (const time of [null, 0, 2, 50]) {
+    const shown = computeParticles([fx], time);
+    assert.equal(shown.length, 21, `at ${time}`);
+    assert.ok(shown.every((p) => p.id === 'e'));
+    assert.deepEqual(shown.map((p) => p.index), BOX_DOTS.map((_, i) => i));
+    assert.deepEqual(shown[0].pos, [0.5, 2, 0.5]);
+    assert.deepEqual([Math.min(...shown.map((p) => p.pos[1])), Math.max(...shown.map((p) => p.pos[1]))], [1, 3]);
+    assert.deepEqual([Math.min(...shown.map((p) => p.pos[0])), Math.max(...shown.map((p) => p.pos[0]))], [0, 1]);
+  }
+  assert.equal(computeParticles(scene({ ...fx, hidden: true }), null).length, 0);
+
+  // the code: the game is asked for the effect by its name, in that box; no particle of the studio's stands for it
+  for (const [target, at] of [['block', ORIGIN], ['world', [0, 0, 0]]]) {
+    const { result, calls } = runExport([fx], { target });
+    assert.deepEqual([result.particles, result.effects, result.parts.length], [0, 1, 1]);
+    assert.deepEqual(calls, [{ presetId: 'aura', pos1: [at[0], at[1] + 1, at[2]], pos2: [at[0] + 1, at[1] + 3, at[2] + 1] }], target);
+  }
+  // played by a function: around the place it is given, and turned with the scene about the middle of the block
+  const mixed = scene(createObject('point', { id: 'e', preset: 'aura', pos: [2.5, 2, 0.5], scale: [1, 2, 1] }), createObject('point', { id: 'p', pos: [2.5, 2, 0.5] }));
+  for (const facing of ['[0, 0, 1]', '[1, 0, 0]', '[0, 1, 0]', 'null']) {
+    const { calls } = runExport(mixed, { target: 'function', facing });
+    assert.equal(calls.length, 2);
+    const [effect, particle] = [calls.find((c) => c.presetId), calls.find((c) => !c.presetId)];
+    assert.deepEqual(Object.keys(effect), ['presetId', 'pos1', 'pos2']);
+    const middle = effect.pos1.map((v, k) => (v + effect.pos2[k]) / 2);
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(middle[k] - particle.pos1[k]) < 1e-9, `${facing}: the box is around where a particle at that place is`);
+    assert.deepEqual(effect.pos2.map((v, k) => Number((v - effect.pos1[k]).toFixed(9))), [1, 2, 1], 'and keeps its sides');
+  }
+  // next to particles: counted apart, and said in the first line
+  const both = runExport(scene(fx, createObject('circle', { id: 'c', count: 5 }), createObject('circle', { id: 't', count: 5, start: 1 })));
+  assert.deepEqual([both.result.particles, both.result.effects], [10, 1]);
+  assert.equal(both.calls.length, 11);
+  assert.equal(both.calls.filter((c) => c.presetId).length, 1);
+  assert.match(both.result.parts[0].code, /^\/\/ Bloxd Particle Studio: 10 particles and 1 game effect\. /);
+  assert.match(runExport([fx]).result.parts[0].code, /^\/\/ Bloxd Particle Studio: 1 game effect\. Click the block to play\.\n/);
+  assert.ok(!runExport([fx]).result.parts[0].code.includes('const P = '), 'no helper for particles when there are none');
+  // timing is the game's: with a start, keys or repeats it is still played once, at the click, where it starts
+  const late = scene({ ...fx, start: 2, repeat: 3, keys: [key(1, { pos: [5, 5, 5] })] });
+  assert.deepEqual(runExport(late).calls, runExport([fx]).calls);
+  // hidden: not played
+  assert.deepEqual(runExport(scene({ ...fx, hidden: true })).calls, []);
+  // many of them: every one is played, in as many code blocks as it takes, and none is lost at a cut
+  const many = scene(...PRESET_IDS.map((id, i) => createObject('point', { id: `e${i}`, preset: id, pos: [i, 2, 0.5] })));
+  const all = runExport(many, { maxChars: 1500, maxLines: 40 });
+  assert.ok(all.result.parts.length > 3, `${all.result.parts.length} code blocks`);
+  assert.deepEqual(all.calls.map((c) => c.presetId), PRESET_IDS);
+  assert.equal(all.result.effects, 121);
+  // a scene without effects is written as it always was: no helper for them
+  const plain = generateCode(scene(createObject('heart', { id: 'a' }), createObject('circle', { id: 'b', start: 1 })));
+  assert.equal(plain.effects, 0);
+  assert.ok(!plain.parts[0].code.includes('const E = ') && !plain.parts[0].code.includes('presetId'));
+});
+
+test('game effects: the page has the button, the list of effects and the box', () => {
+  const html = read('index.html');
+  const app = read('js/app.js');
+  assert.ok(/<button id="add-effect"[^>]*>\+ A game effect<\/button>/.test(html), 'the button is in Add');
+  assert.ok(html.indexOf('id="add-picture"') < html.indexOf('id="add-effect"') && html.indexOf('id="add-effect"') < html.indexOf('id="shape-search"'));
+  assert.ok(app.includes("$('#add-effect').onclick = addEffect;"));
+  assert.ok(app.includes("node.preset ? [headOf(node), effectSection(), placeSection(node), arrangeSection(nodes), arraySection(nodes)]"), 'its settings: which effect, where, and nothing about looks or time');
+  assert.ok(app.includes("if (node.preset) return 'A game effect plays when the block is clicked, where it stands: it has no keys.';"));
+  assert.ok(app.includes('What it looks like is in the game and nowhere else: the studio marks the box.'), 'the page says that it cannot show it');
+  assert.ok(/The game&rsquo;s own effects/.test(html.slice(html.indexOf('id="about-news"'))));
 });

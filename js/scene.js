@@ -10,6 +10,7 @@
 import { SHAPE_BY_ID, defaultParams } from './shapes.js';
 import { formPoints, formBox, formName, sanitizeForm, isCustom, isShaped } from './forms.js';
 import { isShade, shaded, originOf } from './shades.js';
+import { isPreset, boxOf, BOX_DOTS } from './presets.js';
 import {
   LIFE_PER_SECOND, FADE_START, rotationMatrix, MAX_KEYS, MIN_KEY_GAP, MAX_START, MAX_REPEAT, MIN_EVERY, isEase,
   planOf, piecesAt, spanOf, staySeconds, poseAt, restPose, applyMatrix, isPlain,
@@ -155,6 +156,7 @@ export function sanitizeObject(raw) {
   out.color = hex(o.color, DEFAULTS.color);
   out.color2 = hex(o.color2, null);
   if (shape !== 'point' && isShade(o.shade)) out.shade = o.shade; // (colours across the shape, js/shades.js: only there when it has one)
+  if (shape === 'point' && isPreset(o.preset)) out.preset = o.preset; // (one of the game's own effects, js/presets.js: a single particle marks where it plays)
   out.size = clamp(num(o.size, DEFAULTS.size), 0.01, 50);
   out.size2 = o.size2 === null || o.size2 === undefined ? null : clamp(num(o.size2, out.size), 0.01, 50);
   out.life = clamp(num(o.life, DEFAULTS.life), 0.05, 1000);
@@ -476,6 +478,20 @@ export function stillPoints(tree, obj) {
   return localPoints(obj).map((l) => applyMatrix(m, l));
 }
 
+/**
+ * The box one of the game's own effects plays in (an object with a `preset`,
+ * js/presets.js), in Bloxd space: { centre, half }. The middle is where the
+ * object and its groups stand at the start; the sides are its `scale` in
+ * blocks, times what the groups around it make of a block. The box is never
+ * turned: the game takes two corners.
+ */
+export function presetBox(tree, obj) {
+  const around = tree.aroundOf(obj, -Infinity);
+  const [centre] = stillPoints(tree, { ...obj, shape: 'point' });
+  const grown = [0, 1, 2].map((c) => Math.hypot(around[c], around[4 + c], around[8 + c]));
+  return { centre, half: boxOf(obj).map((side, k) => (side * grown[k]) / 2) };
+}
+
 /** The Move setting of an object as the game needs it: turned and sized the way its groups are where they start. */
 export function stillMove(tree, obj) {
   const around = inBloxd(tree.aroundOf(obj, -Infinity));
@@ -520,6 +536,17 @@ export function computeParticles(objects, time = null, options = {}) {
   for (const obj of all) {
     if (isGroup(obj) || tree.isHidden(obj)) continue;
     const band = originOf(obj); // (a band is a part of an object: its particles are that object's)
+    if (obj.preset) {
+      // one of the game's own effects: what it looks like is the game's business. A mark in the middle of the box
+      // it plays in, and dots at the corners and edges of that box. It is played at the click: the mark stays.
+      const { centre, half } = presetBox(tree, obj);
+      const rgb = hexToRgb(obj.color);
+      BOX_DOTS.forEach((dot, i) => out.push({
+        id: obj.id, index: i, pos: centre.map((v, k) => v + dot[k] * 2 * half[k]), size: i ? 0.07 : 0.3, rgb, alpha: i ? 0.75 : 1,
+        texture: i ? 'square_particle' : obj.texture, blend: 1,
+      }));
+      continue;
+    }
     const local = localPoints(obj);
     const forms = formsOf(obj); // (its keys change its shape)
     const c1 = hexToRgb(obj.color);

@@ -19,6 +19,7 @@ import {
 import { formName, formPoints, basePoints, PATH, CLOUD, TEXT, PATH_MODES, MAX_NODES } from './forms.js';
 import { TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, styleFor, textCount, textMin } from './writing.js';
 import { SHADES, isShade, shadeById, shadeOf, partnerColor } from './shades.js';
+import { PRESET_GROUPS, FIRST_PRESET, BOX_MIN, BOX_MAX, presetName, presetColor } from './presets.js';
 import {
   PICTURE_SIZES, PICTURE_COLOURS, MANY_DOTS, blockSize, shrinkPicture, reducePicture, hasBackground, pictureObjects, pictureSize, pictureName,
 } from './picture.js';
@@ -417,7 +418,7 @@ function updateStats() {
   const pill = $('#count');
   const blocks = result.parts.length;
   const split = state.export.target === 'block' && blocks > 1;
-  pill.textContent = `${plural(result.particles, 'particle')}${split ? ` · ${blocks} blocks` : ''}`;
+  pill.textContent = `${plural(result.particles, 'particle')}${result.effects ? ` + ${plural(result.effects, 'effect')}` : ''}${split ? ` · ${blocks} blocks` : ''}`;
   pill.className = `pill${result.particles > MANY_PARTICLES || split ? ' warn' : ''}`;
   pill.title = split
     ? `The code needs ${blocks} code blocks stacked on top of each other (16,000 characters fit in one).`
@@ -483,7 +484,8 @@ function renderList() {
       }, h('span', { class: 'chev' }))
       : tinted(node.texture, node.color, 40),
     h('span', { class: 'name' }, node.name),
-    h('span', { class: 'n', title: group ? 'Things in this group' : 'Particles' }, String(group ? tr.childrenOf(node).length : node.shape === 'point' ? 1 : localPoints(node).length)),
+    h('span', { class: 'n', title: group ? 'Things in this group' : node.preset ? 'One of the game\'s own effects' : 'Particles' },
+      node.preset ? 'fx' : String(group ? tr.childrenOf(node).length : node.shape === 'point' ? 1 : localPoints(node).length)),
     h('button', {
       title: node.hidden ? 'Show' : 'Hide', 'aria-label': node.hidden ? 'Show' : 'Hide',
       onclick: (e) => { e.stopPropagation(); node.hidden = !node.hidden; commit(); renderInspector(); refresh(); },
@@ -859,7 +861,7 @@ function headOf(node) {
   const group = isGroup(node);
   const def = SHAPE_BY_ID[node.shape];
   const custom = !group && !def && node.shape !== 'point'; // drawn, or loose points
-  const fallback = group ? 'Group' : def ? def.name : custom ? formName(node) : 'Particle';
+  const fallback = group ? 'Group' : def ? def.name : custom ? formName(node) : node.preset ? presetName(node.preset) : 'Particle';
   const name = h('input', {
     type: 'text', maxLength: 40, 'aria-label': 'Name', value: node.name,
     oninput: () => { node.name = name.value.trim() || fallback; },
@@ -867,7 +869,7 @@ function headOf(node) {
   });
   selectOnEntry(name);
   return h('div', { class: 'ins-head' },
-    h('h2', {}, group ? 'Group' : def ? `${def.name} shape` : node.shape === TEXT ? 'Text' : custom ? formName(node) : 'Single particle'),
+    h('h2', {}, group ? 'Group' : def ? `${def.name} shape` : node.shape === TEXT ? 'Text' : custom ? formName(node) : node.preset ? 'Game effect' : 'Single particle'),
     row('Name', name),
     h('div', { class: 'buttons' },
       h('button', { onclick: duplicateSelected, title: 'Ctrl+D' }, 'Duplicate'),
@@ -962,6 +964,40 @@ function shapeSection(def) {
       get: (o) => o.params[p.key] ?? p.default, set: (o, v) => { o.params[p.key] = v; }, min: p.min, max: p.max, step: p.step, label: p.label,
     }))),
   ], { open: true, summary: summary((o) => plural(count(o), 'particle')) });
+}
+
+/**
+ * One of the game's own effects ("+ A game effect", js/presets.js): which one
+ * it is, and the box it plays in. The studio cannot show what it looks like.
+ */
+function effectSection() {
+  const pick = h('select', {
+    id: 'effect-pick', 'aria-label': 'Which effect of the game',
+    onchange: () => {
+      edit((o) => {
+        if (!o.preset) return;
+        const named = o.name === presetName(o.preset) || o.name.startsWith(`${presetName(o.preset)} `); // (a name somebody typed stays)
+        o.preset = pick.value;
+        o.color = presetColor(o.preset); // (the colour of its mark in the 3D view)
+        if (named) o.name = uniqueName(state.objects.filter((other) => other !== o), presetName(o.preset));
+      });
+      commit();
+      renderInspector();
+      refresh();
+      pick.blur();
+    },
+  }, PRESET_GROUPS.map((group) => h('optgroup', { label: `${group.name} (${group.ids.length})` },
+    group.ids.map((id) => h('option', { value: id }, presetName(id))))));
+  fields.push({ sync: () => { const o = selectedObject(); if (o && o.preset) pick.value = o.preset; } });
+  const side = (o, i, v) => { o.scale[i] = Math.min(BOX_MAX, Math.max(BOX_MIN, Math.abs(v))); };
+  return category('effect', 'Game effect', [
+    row('Effect', pick),
+    liveNote((o) => (o.preset ? (PRESET_GROUPS.find((group) => group.ids.includes(o.preset)) || {}).about || '' : '')),
+    row('Box', xyz((o) => o.scale.map(Math.abs), side, 0.5, 'Side of the box')),
+    note('Blocks wide, high and deep. The game plays the effect inside this box when the block is clicked.'),
+    note('What it looks like is in the game and nowhere else: the studio marks the box. Paste the code in your world to see it.'),
+    liveNote((o) => (o.preset ? `In the code: presetId "${o.preset}".` : '')),
+  ], { open: true, summary: summary((o) => (o.preset ? presetName(o.preset) : '')) });
 }
 
 /** A text of one's own (js/writing.js): what it says, how it is written, how many particles write it. */
@@ -1572,6 +1608,8 @@ function renderInspector() {
     const def = SHAPE_BY_ID[node.shape];
     parts = isGroup(node)
       ? [headOf(node), placeSection(node), timeSection(node), keysSection(node), movesSection(node), arrangeSection(nodes), arraySection(nodes)]
+      // (one of the game's own effects has no look and no timing of the studio's: which one, where, and how big its box is)
+      : node.preset ? [headOf(node), effectSection(), placeSection(node), arrangeSection(nodes), arraySection(nodes)]
       : [headOf(node), lookSection(node), def ? shapeSection(def) : node.shape === TEXT ? textSection(node) : null, node.shape === 'point' ? null : studioSection(),
         placeSection(node), timeSection(node), keysSection(node),
         movesSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
@@ -1984,6 +2022,24 @@ function drawShape() {
   toast('Drag the white dots to draw. More corners, a closed or a filled shape: in the settings, under Shape Studio.');
 }
 
+/** "+ A game effect": one of the game's own effects (js/presets.js), marked by a single particle, with its settings open. */
+function addEffect() {
+  stopPlaying();
+  endPick();
+  const pos = [0.5, 1.5, 0.5];
+  const taken = () => state.objects.some((o) => !o.parent && o.pos.every((v, i) => Math.abs(v - pos[i]) < 1e-6));
+  while (taken()) pos[0] += 1.5; // never hide a new object inside an old one
+  const obj = createObject('point', { pos, preset: FIRST_PRESET, color: presetColor(FIRST_PRESET), texture: 'glint' });
+  obj.name = uniqueName(state.objects, presetName(FIRST_PRESET));
+  state.objects.push(obj);
+  state.selection = [obj.id];
+  commit();
+  showPanel('settings', true);
+  showCategory('effect');
+  refresh();
+  toast('A game effect: choose which one in the settings on the right. The studio marks the box it plays in; the game shows the effect.');
+}
+
 /** "+ Write your own text": a text object, with its text box open and ready to be typed over. */
 function writeText() {
   stopPlaying();
@@ -2221,6 +2277,7 @@ function seek(time, tolerance = 0, exact = false) {
 /** Why no key can be added at the time marker, or '' when one can. */
 function noKeyReason(node) {
   if (!node) return state.selection.length > 1 ? 'A key belongs to one object or group. Select one, or group them first.' : 'Select an object or a group first: a key belongs to one of them.';
+  if (node.preset) return 'A game effect plays when the block is clicked, where it stands: it has no keys.';
   const { mark, local } = standOf(node);
   if (local < 0) return `${node.name} is not there yet at this time. Move the time marker to the right.`;
   if (local < MIN_KEY_GAP - 1e-9) return 'This is where it starts. Move the time marker to the right, to the moment it should be somewhere else.';
@@ -2429,7 +2486,7 @@ function renderExport(result) {
   const parts = result.parts;
   e.part = Math.min(e.part, parts.length - 1);
   const part = parts[e.part];
-  const empty = result.particles === 0;
+  const empty = result.particles === 0 && !result.effects;
   $('#ex-world').hidden = !world;
   $('#ex-code').value = empty ? '' : part.code;
   $('#ex-code').placeholder = 'Nothing to export yet. Add a particle or a shape first.';
@@ -2453,7 +2510,11 @@ function renderExport(result) {
   // much is on its way at the same moment, and fast: the game may show it a little out of step
   const rush = result.rush;
   const rushed = !!rush && rush.particles * rush.speed > RUSH;
-  if (!result.particles) say('The scene is empty. Add a particle or a shape first.', 'bad');
+  // (the game's own effects, js/presets.js: no particles of the studio's)
+  const effects = result.effects
+    ? `${plural(result.effects, 'game effect')}: the game plays ${result.effects === 1 ? 'it' : 'them'} at the click, in the box${result.effects === 1 ? '' : 'es'} the studio marks.` : '';
+  if (empty) say('The scene is empty. Add a particle or a shape first.', 'bad');
+  else if (!result.particles) say(effects);
   else {
     say(`${plural(result.particles, 'particle')}. They stay about ${round(result.seconds, 1)} seconds${world ? ', then they are drawn again' : ' after each click'}.`);
     if (result.particles > MANY_PARTICLES) say('That is a lot of particles at once and can lag slower devices. Bigger particles with a smaller "How many" look much the same; fewer keys and repeats help too.', 'warn');
@@ -2462,6 +2523,7 @@ function renderExport(result) {
     }
     if (!world && parts.length > 1) say(`This scene does not fit in one code block (16,000 characters), so it is split into ${parts.length}. Stack the code blocks on top of each other in order, block 1 at the bottom.${rush ? ' Things that move together stay in step best when they are in the same code block.' : ''}`, 'warn');
     if (world && part.chars > WORLD_CHARS) say(`This is longer than the ${WORLD_CHARS.toLocaleString('en')} characters World Code holds. Use fewer particles or coarser positions.`, 'bad');
+    if (effects) say(effects);
   }
   $('#ex-status').replaceChildren(...status);
 
@@ -3781,6 +3843,7 @@ function bindUi() {
   $('#morph').onclick = () => { morphTool(); $('#morph').blur(); };
   $('#add-draw').onclick = drawShape;
   $('#add-text').onclick = writeText;
+  $('#add-effect').onclick = addEffect;
   $('#pick-cancel').onclick = endPick;
   codeWindow = createCodeWindow({
     code: () => state.code,

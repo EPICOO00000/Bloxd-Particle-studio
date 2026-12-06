@@ -1537,6 +1537,9 @@ onPlayerChat = (playerId: any, said: string): boolean | undefined => (said.lengt
     [createObject('circle', { id: 'a', count: 9, start: 1, shade: 'rainbow-round' })],
     [createObject('circle', { id: 'a', count: 9, start: 1, blend: 0, color2: '#00ff00', shade: 'up', keys: [key(1, { color: '#ff0000', color2: '#0000ff', size: 2 })] }),
       createObject('circle', { id: 'b', count: 5, start: 2, keys: [key(1, { pos: [3, 3, 3] })] }), createObject('heart', { id: 'c', color2: '#00ff00', shade: 'side' })],
+    // the game's own effects (js/presets.js) are played with E(...): alone, and next to particles
+    [createObject('point', { id: 'a', preset: 'aura', scale: [1, 2, 1] })],
+    [createObject('point', { id: 'a', preset: 'mango' }), createObject('circle', { id: 'b', count: 5 }), createObject('circle', { id: 'c', count: 5, start: 1 })],
     [],
   ];
   for (const list of looks) fine(worldCode(scene(...list), { graph: sanitizeGraph(null), own: '', lang: 'ts' }).code, JSON.stringify(list).slice(0, 80));
