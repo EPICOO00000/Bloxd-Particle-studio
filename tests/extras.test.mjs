@@ -22,7 +22,7 @@ import { sceneTree, presetBox, sceneDuration, isGroup } from '../js/scene.js';
 import { READY, READY_PLACE, readyObjects } from '../js/ready.js';
 import { EXAMPLES } from '../js/examples-data.js';
 import { bakeForm, morphNodes, joinNodes } from '../js/edits.js';
-import { MAX_COUNT } from '../js/shapes.js';
+import { MAX_COUNT, CATEGORIES } from '../js/shapes.js';
 import {
   TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, canWrite, styleFor, textCount, textMin, textPoints, isTextStyle,
 } from '../js/writing.js';
@@ -1031,4 +1031,77 @@ test('game effects: nothing treats an effect as a shape, and time has no hold on
   // it is counted as an effect and never as a particle (the Array category says what its copies cost)
   assert.ok(app.includes('if (tr.isHidden(leaf) || leaf.preset) continue;'));
   assert.ok(app.includes("effects ? plural(effects, 'game effect') : ''"));
+});
+
+test('the guide: the README tells of what is new, shows it, and every link in it leads somewhere', () => {
+  const readme = read('README.md');
+  const flat = readme.replace(/\s+/g, ' ');
+  const app = read('js/app.js');
+  // a part for each, and its picture
+  for (const [heading, picture] of [
+    ['Your own text', 'docs/text.png'], ['Colours across a shape', null], ['A picture becomes particles', 'docs/picture.png'],
+    ["The game's own effects", 'docs/effect.png'], ['Ready-made effects', 'docs/ready.png'], ['Phones and tablets', 'docs/phone.png'],
+  ]) {
+    assert.ok(readme.includes(`\n### ${heading}\n`), `the README has the part "${heading}"`);
+    if (picture) {
+      assert.ok(readme.includes(`](${picture})`), `and shows ${picture}`);
+      assert.ok(fs.statSync(new URL(picture, root)).size > 10000, `${picture} is there`);
+    }
+  }
+  // every picture it shows is there, and has words for who cannot see it
+  for (const [, words, file] of readme.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)) {
+    assert.ok(words.length > 30, `${file} is described`);
+    assert.ok(fs.statSync(new URL(file, root)).size > 10000, `${file} is there`);
+  }
+  // a link to a part of the page leads to a heading (the name GitHub gives it)
+  const slug = (heading) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+  const headings = new Set([...readme.matchAll(/^#{1,4} (.+)$/gm)].map((m) => slug(m[1])));
+  const links = [...readme.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]);
+  assert.ok(links.length > 30, `${links.length} links inside the page`);
+  for (const to of links) assert.ok(headings.has(to), `a link leads to #${to}, which is no heading of the README`);
+  // and a link to a file leads to a file
+  for (const [, to] of readme.matchAll(/\]\((?!https?:|#|mailto:)([^)#]+)(?:#[^)]*)?\)/g)) assert.ok(fs.existsSync(new URL(to, root)), `the README links to ${to}, which is not there`);
+
+  // the numbers and the names are the ones of the code
+  assert.ok(flat.includes(`or drop one of ${READY.length} [ready-made effects]`));
+  assert.ok(flat.includes(`lists ${READY.length} finished effects under **Add to your scene**`));
+  const table = readme.slice(readme.indexOf('### Ready-made effects'), readme.indexOf('### Examples'));
+  for (const effect of READY) assert.ok(table.includes(`| ${effect.name} |`), `the README names the effect ${effect.name}`);
+  const costs = READY.map((effect) => generateCode(readyObjects(effect.id)).particles);
+  assert.ok(flat.includes(`An effect has ${Math.min(...costs)} to ${Math.max(...costs)} particles and fits one code block.`), `${Math.min(...costs)} to ${Math.max(...costs)} particles`);
+  assert.ok(flat.includes(`Bloxd has ${PRESET_IDS.length} finished effects of its own`));
+  const [crackers, potions, mobs, others] = PRESET_GROUPS.map((group) => group.ids.length);
+  assert.ok(flat.includes(`${crackers} firecrackers (a small and a large one in ${crackers / 2} colours), ${potions} for potions and powers, ${mobs} for mobs (taming, feeding, catching, spawners) and ${others} others.`));
+  assert.ok(flat.includes(`from ${BOX_MIN} to ${BOX_MAX} blocks a side`));
+  assert.ok(flat.includes(`up to ${MAX_TEXT} letters and signs`));
+  assert.ok(flat.includes(`only a text of up to ${MAX_OUTLINED} letters can have them`));
+  const signs = [];
+  for (let c = 33; c < 0x2700; c++) {
+    const ch = String.fromCodePoint(c);
+    if (ch === ch.toUpperCase() && canWrite(ch)) signs.push(ch);
+  }
+  assert.ok(flat.includes(`It writes ${signs.length} letters and signs: A to Z, ${signs.filter((ch) => /\p{L}/u.test(ch) && !/[A-Z]/.test(ch)).length} capitals with accents`));
+  const marks = /the digits, and `([^`]+)`\./.exec(flat)[1].split(' ');
+  assert.deepEqual([...marks].sort(), signs.filter((ch) => !/[\p{L}\d]/u.test(ch)).sort(), 'the marks a text can have');
+  const written = /\| Written \| ([^|]+) \|/.exec(readme)[1].toLowerCase();
+  for (const style of TEXT_STYLES) assert.ok(written.includes(style.name.replace(' (3D)', '').toLowerCase().replace(/^around a ring$/, 'around a ring in 3d')), `the README names the way of writing "${style.name}"`);
+  const colours = readme.slice(readme.indexOf('### Colours across a shape'), readme.indexOf('### A picture becomes particles')).toLowerCase().replace(/\s+/g, ' ');
+  for (const shade of SHADES) assert.ok(colours.includes(shade.name.replace(/^Rainbow: /, '').toLowerCase()), `the README names the colours "${shade.name}"`);
+  assert.ok(colours.includes(`${BANDS} bands of one colour each (${RAINBOW_BANDS} for a rainbow)`));
+  assert.ok(flat.includes(`from ${PICTURE_SIZES[0]} to ${PICTURE_SIZES[PICTURE_SIZES.length - 1]}, or "as it is"`));
+  assert.ok(flat.includes(`how many colours are kept, from ${PICTURE_COLOURS[0]} to ${PICTURE_COLOURS[PICTURE_COLOURS.length - 1]}.`));
+  assert.ok(flat.includes(`warns above ${MANY_DOTS}.`));
+  // the groups of tabs, as the picker has them
+  const groups = new Function(`return ${/const TAB_GROUPS = (\[[\s\S]*?\n\]);/.exec(app)[1]};`)();
+  const own = { fav: 'Favourites', lately: 'Used lately' };
+  const tabName = (id) => own[id] || CATEGORIES.find((cat) => cat.id === id).name;
+  for (const group of groups) assert.ok(readme.includes(`| **${group.name}** | ${group.tabs.map(tabName).join(', ')} |`), `the README lists the tabs of ${group.name}: ${group.tabs.map(tabName).join(', ')}`);
+  assert.ok(flat.includes(`up to ${/const FAV_MAX = (\d+);/.exec(app)[1]} of them`));
+  assert.ok(flat.includes(`lists the ${/const LATELY_MAX = (\d+);/.exec(app)[1]} shapes you added last`));
+  // the files
+  for (const file of ['js/writing.js', 'js/shades.js', 'js/picture.js', 'js/presets.js', 'js/ready.js', 'tests/extras.test.mjs']) {
+    assert.ok(readme.includes(`| \`${file}\` | `), `the README lists ${file}`);
+    assert.ok(fs.existsSync(new URL(file, root)));
+  }
+  assert.ok(fs.existsSync(new URL('tools/tests-workflow.yml', root)) && readme.includes('`tools/tests-workflow.yml`'));
 });

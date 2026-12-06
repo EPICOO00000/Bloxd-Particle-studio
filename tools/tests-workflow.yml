@@ -1,0 +1,33 @@
+# The tests, run by GitHub on every change that is proposed and on every change to main.
+#
+# GitHub only runs a file like this from the folder .github/workflows of the repository. To switch it on,
+# put a copy of this file there, as .github/workflows/tests.yml (on github.com: Add file > Create new file,
+# type that name, paste what is in here, Commit). From then on every pull request shows a green tick or a red cross.
+# (The site itself is published by GitHub Pages straight from the main branch: nothing here builds it.)
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # a run for every processor of the machine, each with its part of the shape library (tools/test.mjs)
+      - run: npm test

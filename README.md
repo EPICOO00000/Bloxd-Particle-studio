@@ -6,12 +6,18 @@ many particles, pick a texture and a colour, and paste the result into your
 world. A timeline sets when each of them appears, where it moves and when it
 goes away. Groups move many objects as one, ready-made moves such as Flap, Spin
 and Orbit do the animating for you, and three examples show what is possible.
+Write [a text of your own](#your-own-text), turn
+[a picture](#a-picture-becomes-particles) into particles, spread
+[colours across a shape](#colours-across-a-shape), place
+[the game's own effects](#the-games-own-effects), or drop one of 22
+[ready-made effects](#ready-made-effects) into your scene and change it.
 The [Shape Studio](#shape-studio) bends, twists and pulls a shape or lets you
 draw your own, [Morph](#morph) turns one shape into another, and the
 [Code window](#code-when-and-where-it-plays) says when and where the scene
 plays in the game, with nodes or with code of your own.
 [My scenes](#my-scenes) keeps every scene you make, each with a small picture,
-and a [share link](#share-a-link) opens one in anyone's browser.
+and a [share link](#share-a-link) opens one in anyone's browser. It works on
+[phones and tablets](#phones-and-tablets) too.
 
 ![The studio with its panels open: the scene list with its groups on the left, the 3D view in the middle, the settings in categories on the right, the timeline below](docs/screenshot.png)
 
@@ -30,13 +36,19 @@ Pick whichever is easiest:
   `/ (root)`, and leave "Custom domain" empty.
 
 It needs a current browser with WebGL 2, which all current desktop browsers
-have. It was tested in Chromium, the engine of Chrome and Edge.
+have. It was tested in Chromium, the engine of Chrome and Edge. On a small
+screen it lays itself out for fingers: see
+[Phones and tablets](#phones-and-tablets).
 
 ## Make something
 
-1. Press **+ Add** and pick a single particle or one of the 53190 shapes. Pick a
-   tab, or type in the search box. Or start from one of the
-   [Examples](#examples) at the top.
+1. Press **+ Add** and pick a single particle or one of the 53190 shapes: pick
+   a group and a tab, or type in the search box. Add also writes
+   [your own text](#your-own-text), builds
+   [a picture](#a-picture-becomes-particles) from particles and places one of
+   [the game's own effects](#the-games-own-effects). Or press **Examples** at
+   the top: for a [ready-made effect](#ready-made-effects) to drop into your
+   scene, or for a whole [scene](#examples) to take apart.
 2. **Click** it in the 3D view. Drag the arrows to move it. Switch to Rotate or
    Resize in the top bar.
 3. Press **Settings** to style it: texture, colour, size, how many particles.
@@ -79,7 +91,20 @@ file and **Open** loads one, to keep a copy or to take it to another computer.
 
 ### Shapes
 
-There are 53190 shapes in 32 tabs. Click a tab to see its shapes. A tab is
+There are 53190 shapes in 32 tabs. Seven buttons above the tabs lead to them:
+click one to see its tabs, then a tab to see its shapes.
+
+| Button | Its tabs |
+|---|---|
+| **Mine** | Favourites, Used lately |
+| **Shapes** | Basic, 3D, Curves, Patterns, Mandalas, Effects |
+| **Text** | Letters, Words, Names, Numbers |
+| **Pictures** | Symbols, Faces, Nature, Animals, Food, Things, Travel, Costume |
+| **Mixes** | Pixel art, Combos, Framed, Decorated |
+| **Worlds** | Monsters, Robots, Space, Buildings, Sea |
+| **Game items** | Items, Loot, Gear, 3D loot, 3D gear |
+
+A tab is
 sorted under headings, and a heading stays at the top of the list while you
 scroll through its shapes. A big tab shows the first rows under each heading,
 so that all its headings are a short scroll apart: **Show all** under the rows
@@ -92,7 +117,18 @@ typing it ("437"), a word of another language by its meaning too ("welcome"
 finds BIENVENUE and WILLKOMMEN). Enter adds the first shape found. A search
 that finds very many shapes shows 200 at a time.
 
-![The Add panel with its 32 tabs, the 3D gear tab open, and five of the new shapes in the view: a goblet and a helmet as flat pictures, a chest, a sword and a potion in 3D](docs/shapes.png)
+**Favourites and Used lately.** Point at a shape and click the star in its
+corner: the shape is kept under **Mine › Favourites**, up to 300 of them. Click
+the star again to let it go. **Mine › Used lately** lists the 32 shapes you
+added last, the newest first. Both lists are kept in the browser between
+visits.
+
+**A big picture.** Rest the mouse on a shape: a big picture of it shows next to
+the panel, with its name, how many particles it has and where it is in the
+library. A shape in 3D turns in
+it, so you see it from all sides before you add it.
+
+![The Add panel: five buttons for a single particle, a drawn shape, a text, a picture and a game effect, then the search box, the seven groups with Game items chosen and its tab 3D gear open. The mouse rests on a sword, and a big picture of it shows next to the panel. In the view: a goblet, a helmet, a chest, a sword and a potion](docs/shapes.png)
 
 | Tab | How many | Under these headings |
 |---|---|---|
@@ -208,11 +244,101 @@ What is in the tabs that are made from parts:
   solids and three shadows of solids with four dimensions. **Curves** has 32
   curves with a name, from the Witch of Agnesi to the Flower of life.
 
-To write a word that is not in the Words tab, add its letters one after the
-other. Each new shape takes the next free place in a row, so the letters line
-up by themselves. Letters with an accent (é, à, ç, ñ, ü, ø and more) are in the
-Letters tab under their own headings. Commas, full stops and the other marks
-are in the Numbers tab under Punctuation.
+To write a word that is not in the Words tab, press **+ Write your own text**:
+see [Your own text](#your-own-text). What it cannot write (small letters as
+small letters, Greek, Cyrillic, kanji and the like) is in the Letters tab under
+its own headings: add the letters one after the other. Each new shape takes the
+next free place in a row, so they line up by themselves.
+
+### Your own text
+
+![The word WELCOME written on an arch in the colours of the rainbow, and its settings on the right: the box with the text, Written: On an arch, and How many](docs/text.png)
+
+**+ Add › + Write your own text** puts the word HELLO into the scene and opens
+its settings on **Text**. Type over it: a word, a name or a sentence of up to
+40 letters and signs. The particles follow while you type.
+
+| Setting | What it does |
+|---|---|
+| Text | What is written. Small letters are written as capitals. |
+| Written | In a line, in outline letters, on an arch, in a valley, on a wave, round a circle, downwards, or around a ring in 3D. |
+| How many | The number of particles. More of them make the letters smoother. The fewest is one for every corner of the letters. |
+
+It writes 89 letters and signs: A to Z, 28 capitals with accents and the like
+(such as É, Ñ, Ü, Ç, Ø and Œ), the digits, and
+`! ? . , : ; - + & ' " / = # * ( ) < > % _ ¡ ¿ ♥ ★`. What it cannot write is
+left out, and the page names it under the box.
+
+A capital letter is one block high at size 1, however long the text is: resize
+the object to make it bigger. Outline letters take many particles, so only a
+text of up to 14 letters can have them; a longer one is written in a line.
+
+A text is an object like any shape. It can have [colours across
+it](#colours-across-a-shape), keys and [ready-made moves](#ready-made-moves),
+the [Shape Studio](#shape-studio) bends it, and [Morph](#morph) turns it into
+something else.
+
+### Colours across a shape
+
+A shape can have more than one colour. Select it, open **Settings › Look** and
+choose under **Colours**:
+
+| Colours | What you get |
+|---|---|
+| One colour (with "second colour" ticked: Mixed at random) | As before: one colour, or for every particle a random mix of the two. |
+| Bottom to top, Left to right, Middle outwards, Around the middle | The first colour on one side and the second on the other, with the steps between them across the shape. |
+| Rainbow: left to right, bottom to top, middle outwards, around the middle | The colours of the rainbow across the shape. |
+
+The colours stay on the shape while it moves, turns and is resized. The shape
+is cut into 8 bands of one colour each (12 for a rainbow); that costs no extra
+particles, only a little more code. A single particle has one colour. While a
+key turns the shape into another one (a [morph](#morph)), colours cannot go
+across it, and the page says so.
+
+### A picture becomes particles
+
+![The picture window: a small sword of pixel art on the left as the particles will show it, and on the right Dots across, Colours, a tick for leaving out the background and the button Add to the scene](docs/picture.png)
+
+**+ Add › + A picture** asks for a picture file (PNG, JPG, GIF, WebP or BMP)
+and shows what it makes of it before anything is added:
+
+- **Dots across**: how many particles wide the picture is, from 8 to 48, or
+  "as it is" for a picture that is small already. Pixel art that was saved
+  large is recognised and taken dot for dot.
+- **Colours**: how many colours are kept, from 2 to 16.
+- **Leave out the background**: what is around the picture in one colour, or
+  see-through, makes no particles. The same colour inside the picture stays.
+
+**Add to the scene** makes a group named after the file, with one object of
+loose points for every colour. Move, turn and resize the group as one, or open
+it in Scene to change one of its colours, its texture or when it appears. The
+window says how many particles the picture takes and warns above 600.
+
+The file stays on your computer: nothing is sent anywhere. Small pictures with
+few colours work best, such as an icon, a logo or pixel art. A photo becomes a
+blur of dots.
+
+### The game's own effects
+
+![A game effect in a scene: a sparkle in the middle of a box marked with dots above the code block, and on the right its settings: Effect: Yellow firecracker, large, and Box](docs/effect.png)
+
+Bloxd has 121 finished effects of its own: 34 firecrackers (a small and a large
+one in 17 colours), 64 for potions and powers, 16 for mobs (taming, feeding,
+catching, spawners) and 7 others. **+ Add › + A game effect** places one in the
+scene. Under **Settings › Game effect**, **Effect** chooses which one and
+**Box** sets how big the box is that it plays in, from 0.1 to 20 blocks a side.
+
+The studio cannot show these effects: what they look like is in the game and
+nowhere else. The 3D view marks the box with dots, and its middle with a
+sparkle. Paste the code into your world to see the effect.
+
+The game plays such an effect once, at the click on the block. It cannot wait,
+move or repeat: it has no keys, and its bar on the timeline cannot be dragged.
+In a group, the place and the size of the group count for its box; when the
+group starts and how often it repeats do not. Morph, Join and the Shape Studio
+leave it alone; Array makes copies of it. The counter at the top counts it
+apart from the particles ("74 particles + 1 effect"), and in the code it is one
+call of `api.playParticleEffect` with its `presetId`.
 
 ### Timing
 
@@ -512,12 +638,45 @@ stretches all that is in it. With nothing selected, "Whole show" on the right
 does the same for the whole scene. Keys cannot come closer than 0.1 seconds,
 so a stretch stops there.
 
+### Ready-made effects
+
+![The Examples menu: Add to your scene with 22 ready-made effects in two columns, below it Open as a new scene with the Dragon, the Campfire and the Portal. Behind it a healing circle and fireworks play around the code block](docs/ready.png)
+
+The **Examples** button at the top lists 22 finished effects under **Add to
+your scene**. Click one: it is in the scene you have open, on the code block,
+and plays at once.
+
+| | | | |
+|---|---|---|---|
+| Explosion | Fireworks | Level up | Healing circle |
+| Teleport | Sword slash | Rain | Snow |
+| Magic circle | Shield | Shockwave | Fire pillar |
+| Lightning | Confetti | Hearts | Pickup +1 |
+| Smoke puff | Vortex | Light beam | Ice burst |
+| Water splash | Countdown | | |
+
+- **An effect is one closed group.** Move, turn and resize it as one. Open the
+  group in Scene to change what is in it: a colour, a texture, how long a part
+  lasts, or the words: "LEVEL UP!", "+1" and "3", "2", "1", "GO!" are
+  [texts of your own](#your-own-text), so type what you like over them.
+- **Several in one scene.** While the place on the code block is taken, the
+  next effect stands 4 blocks further along X, and a second Explosion is called
+  "Explosion 2". One Undo takes an effect out again.
+- **Small.** An effect has 46 to 248 particles and fits one code block. The
+  shortest, the Sword slash, is over after half a second; the longest, Snow,
+  lasts 6 seconds.
+- **Nothing special.** They are made of the shapes, textures and settings
+  described on this page. `js/ready.js` is the file that builds them.
+
+They were looked at in the studio's preview, one by one. None was tried in the
+game from here: see [Good to know](#good-to-know).
+
 ### Examples
 
 ![A dragon made of particles breathes fire at the ground in front of the code block](docs/dragon.png)
 
-The **Examples** button at the top opens finished scenes to play and to take
-apart. Each one opens as a scene of its own: yours stays in
+Under **Open as a new scene**, the **Examples** button opens finished scenes to
+play and to take apart. Each one opens as a scene of its own: yours stays in
 [My scenes](#my-scenes).
 
 - **Dragon.** A dragon 76 blocks wide glides towards the code block with its
@@ -600,6 +759,10 @@ scene in it, in any browser: nothing to install, no file to send.
   "with what is in the Code window" to leave it out. When a link brings code
   to you, read it before you paste it into your world, as you would with code
   from anywhere.
+- **A chat shows a card.** Discord and other chats put a title, a line of
+  words and a picture of the studio under a link to it. The card is the same
+  for every scene: a chat is not told what follows the `#`, so it cannot know
+  which scene a link holds.
 - **Nobody loses a scene to a link.** A shared scene opens as one more scene
   in [My scenes](#my-scenes), and the scene that was open stays there. The
   same link opened again brings up the scene it made the first time.
@@ -634,6 +797,37 @@ links that lead to the studio on the web.
 | 1, 2, 3, 4 | Open or close Add, Scene, Settings, Timeline |
 
 Mouse: drag to look around, right-drag to slide, wheel to zoom.
+
+### Phones and tablets
+
+![Three phone screens. Upright with Add open: the top bar in two rows, the 3D view, and the Add part slid up under it. Upright with Scene open and the switch Several on. Sideways: the top bar in one row and Settings at the right of the 3D view](docs/phone.png)
+
+In a window up to 900 pixels wide the studio is one screen that never scrolls:
+
+- **The top bar** is two rows that slide sideways. Play, Undo and Redo come
+  first in one; the particle count, Export and Examples in the other.
+- **Add, Scene and Settings** slide up under the 3D view, one at a time, and
+  each scrolls by itself. The 3D view stays in sight above them. The timeline
+  shares the screen with one of them only when the window is 900 pixels high or
+  more.
+- **A phone held sideways** has the top bar in one row, and the open part
+  stands at the right of the 3D view.
+
+With fingers, one finger turns the view, two fingers slide and zoom, and a tap
+selects. The arrows that move, turn and resize are bigger. The hints say "tap",
+and **With your fingers** in Settings lists the gestures while nothing is
+selected.
+
+To select several things without a Ctrl key, switch on **Several** above the
+Scene list. Every tap in the list or in the 3D view then adds a thing to the
+selection or takes it out. Several goes off after Group, when Scene is shut and
+when a mouse is used.
+
+The page follows the pointer that was used last, so a tablet with a mouse gets
+the words and the sizes for a mouse.
+
+This layout was tried in Chromium's phone mode. It was not tried on a real
+phone or tablet, nor in Safari.
 
 ## Put it in your world
 
@@ -716,6 +910,9 @@ paste it in place of what is there. With TypeScript, rename `index.js` to
 |---|---|
 | Texture | One of the 13 particle pictures the game offers. |
 | Colour | Tints the picture. "Second colour" gives every particle a random mix of the two. |
+| Colours | Shapes only. How the two colours, or a rainbow, go across the shape. See [Colours across a shape](#colours-across-a-shape). |
+| Text, Written | A text of your own only. What it says, and how it is written. See [Your own text](#your-own-text). |
+| Effect, Box | A game effect only. Which of the game's effects it is, and the sides of the box it plays in. See [The game's own effects](#the-games-own-effects). |
 | Size | Particle size in blocks. "Sizes up to" makes them vary. |
 | Appears | Seconds after the click until the object shows up. The same as dragging its bar on the timeline. |
 | Lifetime | How long the particles stay. The studio shows the time in seconds. An object with keys stays at least until its last key. |
@@ -744,6 +941,21 @@ paste it in place of what is there. With TypeScript, rename `index.js` to
   change needs particles of its own, and the shape that stays afterwards needs
   new ones again. The particle count at the top says how many the scene makes
   in all.
+- **The game's own effects were not tried in the game from here.** Their 121
+  names are the ones the Bloxd documentation lists, and the code calls
+  `api.playParticleEffect` as it describes. What each looks like, how long it
+  lasts and how it fills its box has to be seen in a world. On the timeline an
+  effect counts for the length of the scene like a single particle, which is
+  only a guess at how long the game shows it.
+- **The ready-made effects were not tried in the game either.** They are
+  ordinary scenes, so what holds for every export holds for them. They were
+  tuned by eye in the preview, which is an estimate.
+- **The card of a link was not seen in a real chat from here.** Its tags are
+  the ones Discord and other chats read, and the picture is where they point.
+  How each chat lays it out is up to the chat.
+- **A picture can cost many particles.** One particle for every dot: a picture
+  32 dots across can need a thousand. Take fewer dots or leave out the
+  background.
 
 - **Not tested inside Bloxd.** The exported code is checked by automated tests
   against the documented API and against how the game's own code reads its
@@ -829,10 +1041,27 @@ three.js included in `vendor/`.
 
 ```
 npm start        # serve the folder on http://localhost:8080
-npm test         # unit tests
+npm test         # all tests, one run for every processor of the computer
+npm test -- "own text"   # only the tests with these words in their name
 npm install      # once, before the next command
 npm run build    # rebuild START-HERE.html and the versions in index.html
 ```
+
+`npm test` deals the tests out to as many runs as the computer has processors
+(8 at most) and prints what failed at the end. `node --test tests/*.test.mjs`
+is the same in one run. Most of the time goes into the shape library: every one
+of its 53190 shapes is worked out and compared with its fingerprint.
+
+`tools/tests-workflow.yml` lets GitHub run the tests on every pull request and
+on every change to `main`. It is kept outside `.github/` because the account
+that pushes here may not add workflows: copy it to
+`.github/workflows/tests.yml` on github.com to switch it on.
+
+**The shapes are worked out when they are asked for.** The page opens with the
+names of the shapes and no points. A shape file exports `unpack`, which builds
+its lists the first time one of its shapes is shown, searched or added
+(`whenAsked` in `js/shape-kit.js`). That is why the page is ready in about a
+quarter of a second where it took three times as long.
 
 `START-HERE.html` is built from the other files. After changing anything in
 `index.html`, `js/`, `css/`, `vendor/` or `textures/`, run `npm run build`;
@@ -893,7 +1122,12 @@ and what is in it names the group as its `parent`. `sceneTree()` in
 | `js/viewport.js` | The 3D view (three.js) |
 | `js/timeline.js` | The timeline: bars, diamonds, the time marker |
 | `js/deform.js` | The tools of the Shape Studio: every deformer, its sliders and its dots |
-| `js/forms.js` | The form of an object: a shape of the library, a drawn line or loose points, with its deformers on top |
+| `js/forms.js` | The form of an object: a shape of the library, a drawn line, loose points or a text, with its deformers on top |
+| `js/writing.js` | A text of one's own: which letters and signs can be written, the ways of writing, and the points of a text |
+| `js/shades.js` | Colours across a shape: the ways, which particle gets which colour, and the bands of one colour a shape is cut into |
+| `js/picture.js` | A picture becomes particles: made smaller, its colours brought down to a few, its background left out. Works on numbers, without the page |
+| `js/presets.js` | The game's own effects: their 121 names, the groups and the names the page lists them by, and the box one plays in |
+| `js/ready.js` | The 22 ready-made effects behind the Examples button, each built from ordinary objects |
 | `js/morph.js` | Morphing: which particle of one shape becomes which particle of the other |
 | `js/nodes.js` | The Code window without the page: the kinds of node, and the World Code a picture of nodes makes |
 | `js/code-ui.js` | The Code window: cards, wires, dragging, the list of nodes |
@@ -912,13 +1146,15 @@ and what is in it names the group as its `parent`. `sceneTree()` in
 | `tests/studio.test.mjs` | Tests for the Shape Studio, Morph and the Code window. The one that checks the TypeScript needs `npm install` and is skipped without it |
 | `tests/share.test.mjs` | Tests for share links: every scene comes back as it was, old links keep working, and no link can harm the studio |
 | `tests/library.test.mjs` | Tests for My scenes: what is kept comes back, whatever the browser's store does; the scene from before there was a list is not lost; nothing read from the store is trusted |
+| `tests/extras.test.mjs` | Tests for a text of one's own, colours across a shape, pictures, the game's own effects, the ready-made effects, the page on a phone and the card of a link |
+| `tests/shard.mjs`, `tools/test.mjs` | What deals the tests out to several runs, so that `npm test` uses every processor |
 | `tests/shapes.test.mjs`, `tests/shape-digests.json` | Tests for the shapes that are made from parts, and a fingerprint of every heading of the library: a shape must go on giving the points it gave |
 | `tests/babylon-sim.mjs` | A copy of how Babylon.js, the 3D engine behind the game, updates a particle each frame. The tests play timed exports in it at 12 to 144 frames per second, and with the particles of a click made one after the other instead of all at once |
 | `tools/` | Local server, the single-file build, the versions of the files (`sources.mjs`), `shape-list.mjs`, which writes the list of shapes, and `shape-digests.mjs`, which writes their fingerprints |
 | `textures/` | Particle pictures used for the preview |
 | `vendor/` | three.js, the 3D library |
 | `examples/` | The scripts that write the examples, and the dragon as a scene file |
-| `docs/` | The pictures on this page, and the list of all shapes |
+| `docs/` | The pictures on this page, the list of all shapes, and `card.png`, the picture a chat shows for a link to the studio |
 
 ### Add a shape of your own
 

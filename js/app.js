@@ -1436,7 +1436,7 @@ function showArray() {
 function arrayTool() {
   if (!state.selection.length) {
     toast(`Array makes copies of what is selected, in a row, a grid or a ring. ${state.objects.length
-      ? 'Select something first: click it in the 3D view.' : 'Add a particle or a shape first.'}`);
+      ? `Select something first: ${byFinger ? 'tap' : 'click'} it in the 3D view.` : 'Add a particle or a shape first.'}`);
     return;
   }
   $('#toast').hidden = true; // (whatever it said, "select something first" for one, is answered)
@@ -1589,7 +1589,7 @@ function nothingSelected() {
     ], { summary: liveNote(() => `${round(duration(), 1)} s`, 'span') }),
     category('tips', 'Tips', [
       note('The crate in the middle is your code block. Everything appears in the game exactly where you see it around the block. One grid square is one block. Y is up.'),
-      note(h('b', {}, 'Timing: '), 'open the Timeline and drag the bar of an object to make it appear later. To make it move: click it, click a later time on the row of numbers, press Add key and move it.'),
+      note(h('b', {}, 'Timing: '), `open the Timeline and drag the bar of an object to make it appear later. To make it move: ${byFinger ? 'tap it, tap' : 'click it, click'} a later time on the row of numbers, press Add key and move it.`),
       note(h('b', {}, 'Groups: '), `select several objects (${severalWay()}), press Group, and they move, turn and resize as one. A wing is a group; so is a whole dragon.`),
       note(h('b', {}, 'Ready-made moves: '), 'Flap, Pulse, Spin, Orbit and more work out the keys for you. Select something and open that category.'),
       note(h('b', {}, 'Repeat: '), 'under Time, an object or a whole group can be played again and again, for fire, smoke or rain.'),
@@ -2020,9 +2020,10 @@ function studioTool() {
   const node = selectedObject();
   if (state.selection.length !== 1 || !node || isGroup(node) || node.shape === 'point') {
     const what = !state.objects.length ? 'Add a shape first, or press "Draw your own shape" in + Add.'
-      : isGroup(node) && state.selection.length === 1 ? 'A group has no shape of its own: click a shape inside it.'
-        : node && node.shape === 'point' && state.selection.length === 1 ? 'A single particle has no shape to bend: select a shape, or press "Draw your own shape" in + Add.'
-          : 'Select one shape first: click it in the 3D view. Or press "Draw your own shape" in + Add.';
+      : isGroup(node) && state.selection.length === 1 ? `A group has no shape of its own: ${byFinger ? 'tap' : 'click'} a shape inside it.`
+        : node && node.preset && state.selection.length === 1 ? 'A game effect has no shape to bend: the game plays it as it is. Select a shape, or press "Draw your own shape" in + Add.'
+          : node && node.shape === 'point' && state.selection.length === 1 ? 'A single particle has no shape to bend: select a shape, or press "Draw your own shape" in + Add.'
+            : `Select one shape first: ${byFinger ? 'tap' : 'click'} it in the 3D view. Or press "Draw your own shape" in + Add.`;
     toast(`The Shape Studio bends, twists and pulls a shape, and lets you draw one. ${what}`);
     return;
   }
@@ -2091,7 +2092,7 @@ function writeText() {
   showPanel('settings', true);
   showCategory('shape');
   refresh();
-  const box = $('#text-box');
+  const box = $('#inspector #text-box'); // (the settings make this box: it is not in index.html)
   if (box) {
     box.focus();
     box.select();
@@ -2454,13 +2455,13 @@ function updateTimeBar() {
   $('#tl-del').disabled = !onKey;
   const ease = $('#tl-ease');
   if (document.activeElement !== ease) ease.value = onKey ? node.keys[mark.index].ease : state.ease;
-  let hint = 'Drag a bar to change when something appears. Click an object to make it move.';
+  let hint = `Drag a bar to change when something appears. ${byFinger ? 'Tap' : 'Click'} an object to make it move.`;
   if (state.selection.length > 1) hint = `${state.selection.length} selected. Group them (Ctrl+G) to move them as one.`;
   else if (node && state.pivot) hint = `Moving only the pivot of ${node.name}.`;
   else if (node && node.preset) hint = `${node.name} is a game effect: the game plays it when the block is clicked. It cannot wait, move or repeat.`;
   else if (node && node.keys.length) hint = `${node.name}: ${placeHint(node)}`;
   else if (node && !reason) hint = `Press Add key, then move ${node.name}: that is where it will be at ${round(state.time, 2)} s.`;
-  else if (node) hint = `To make ${node.name} move: click a later time on the numbers, press Add key, move it.`;
+  else if (node) hint = `To make ${node.name} move: ${byFinger ? 'tap' : 'click'} a later time on the numbers, press Add key, move it.`;
   $('#tl-hint').textContent = hint;
   $('#tl-hint').title = hint;
   const label = $('#playing');
@@ -3244,7 +3245,7 @@ const FAV_MAX = 300; // so many shapes can be kept as favourites
 const LATELY_MAX = 32; // so many of the shapes that were added last are listed
 /** The two tabs of the visitor's own: a list of shape ids each, kept between visits. */
 const OWN_TABS = {
-  fav: { name: 'Favourites', key: 'picker.fav', most: FAV_MAX, empty: 'Nothing here yet. Point at a shape and click the star in its corner: it is kept here.' },
+  fav: { name: 'Favourites', key: 'picker.fav', most: FAV_MAX, empty: 'Nothing here yet. The star in the corner of a shape keeps it here: press it once more to let the shape go.' },
   lately: { name: 'Used lately', key: 'picker.lately', most: LATELY_MAX, empty: 'The shapes you add are listed here, the last one first.' },
 };
 const ownList = (tab) => recalled(OWN_TABS[tab].key, []).filter((id) => typeof id === 'string').slice(0, OWN_TABS[tab].most);
