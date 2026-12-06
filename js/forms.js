@@ -202,15 +202,20 @@ export function formPoints(form) {
   return facts(form).points;
 }
 
+// `whole`: a part of an object says which box the whole of it fits in and how
+// far the whole reaches, { box, reach }, so that the part is flown and turned
+// in the very steps the whole would be (js/shades.js cuts objects into parts).
+// Nothing that is loaded keeps such a field.
+
 /** Two opposite corners of the box the points of a form fit in. */
-export const formBox = (form) => facts(form).box;
+export const formBox = (form) => (form.whole ? form.whole.box : facts(form).box);
 
 /**
  * How far a form reaches from its pivot, compared with a shape of the library
  * (which fits in the box from -1 to 1): 1 for those, more for a long line or
  * a shape that was blown up. Turns are cut the finer the further it reaches.
  */
-export const formReach = (form) => (isShaped(form) ? facts(form).reach : 1);
+export const formReach = (form) => (form.whole ? form.whole.reach : isShaped(form) ? facts(form).reach : 1);
 
 // ---------------------------------------------------------------- loading
 

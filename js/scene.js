@@ -9,6 +9,7 @@
 
 import { SHAPE_BY_ID, defaultParams } from './shapes.js';
 import { formPoints, formBox, formName, sanitizeForm, isCustom, isShaped } from './forms.js';
+import { isShade, shaded, originOf } from './shades.js';
 import {
   LIFE_PER_SECOND, FADE_START, rotationMatrix, MAX_KEYS, MIN_KEY_GAP, MAX_START, MAX_REPEAT, MIN_EVERY, isEase,
   planOf, piecesAt, spanOf, staySeconds, poseAt, restPose, applyMatrix, isPlain,
@@ -153,6 +154,7 @@ export function sanitizeObject(raw) {
   out.texture = TEXTURES.includes(o.texture) ? o.texture : DEFAULTS.texture;
   out.color = hex(o.color, DEFAULTS.color);
   out.color2 = hex(o.color2, null);
+  if (shape !== 'point' && isShade(o.shade)) out.shade = o.shade; // (colours across the shape, js/shades.js: only there when it has one)
   out.size = clamp(num(o.size, DEFAULTS.size), 0.01, 50);
   out.size2 = o.size2 === null || o.size2 === undefined ? null : clamp(num(o.size2, out.size), 0.01, 50);
   out.life = clamp(num(o.life, DEFAULTS.life), 0.05, 1000);
@@ -512,9 +514,12 @@ export const GHOST = 0.3;
  */
 export function computeParticles(objects, time = null, options = {}) {
   const out = [];
-  const tree = sceneTree(objects);
-  for (const obj of objects) {
+  // (an object with colours across its shape is drawn as the game gets it: in bands of one colour each, see js/shades.js)
+  const all = shaded(objects);
+  const tree = sceneTree(all);
+  for (const obj of all) {
     if (isGroup(obj) || tree.isHidden(obj)) continue;
+    const band = originOf(obj); // (a band is a part of an object: its particles are that object's)
     const local = localPoints(obj);
     const forms = formsOf(obj); // (its keys change its shape)
     const c1 = hexToRgb(obj.color);
@@ -526,7 +531,7 @@ export function computeParticles(objects, time = null, options = {}) {
       const darken = obj.blend === 0 && (ghost || !plain);
       const alpha = options.ghosts && time !== null ? Math.max(visible, GHOST) : visible;
       const item = {
-        id: obj.id, index: i, pos, size, rgb: darken ? rgb.map((v) => v * alpha) : rgb, alpha,
+        id: band ? band.id : obj.id, index: band ? band.indices[i] : i, pos, size, rgb: darken ? rgb.map((v) => v * alpha) : rgb, alpha,
         texture: obj.texture, blend: obj.blend,
       };
       if (ghost) item.ghost = true;

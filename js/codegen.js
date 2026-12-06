@@ -86,6 +86,7 @@ import {
   objectPoints, stillPoints, stillMove, localPoints, hexToRgb, isMoving, sceneDuration, sceneTree, FADE_START,
 } from './scene.js';
 import { planOf, tintedStops, applyMatrix, LIFE_PER_SECOND } from './motion.js';
+import { shaded, originOf } from './shades.js';
 
 /** Limits of the in-game editor. */
 export const LIMITS = { chars: 16000, lines: 500, width: 80 };
@@ -322,7 +323,7 @@ function preludeLines({ base, precision, width, useExpand, useMixFade, anchor, p
  * life there is: 322,300 seconds, an age of 193,380.
  */
 const FAMILY_ROOM = '1e6';
-function timedHelperLines({ mix, sizes, darken, hue, grow, families, wide, turn }) {
+function timedHelperLines({ mix, sizes, darken, hue, grow, families, wide, turn, bands }) {
   // `hue`: a key changes a colour somewhere. Then a and b are lists of colours
   // and a stop of the visibility says which one it has: [fraction, value, number].
   // `grow`: a key changes a size somewhere. Then a piece can carry its own size,
@@ -405,6 +406,18 @@ function timedHelperLines({ mix, sizes, darken, hue, grow, families, wide, turn 
     '  }',
     '}',
   );
+  // `bands`: an object with colours across its shape (js/shades.js) is several
+  // objects that differ in their colour and their points only. H(...) is T(...)
+  // for all of them: l is a list of [colour, points] (or [colour, second
+  // colour, points]), and the pieces are written once.
+  if (bands) {
+    const rest = `${darken ? ', h' : ''}${families ? ', F' : ''}`;
+    lines.push(
+      `const H = (texture, l, o, q, s${rest}) =>`,
+      '  l.forEach((e) => T(texture, e[0], e[e.length - 2], o, q,',
+      `    e[e.length - 1], s${rest}))`,
+    );
+  }
   return lines;
 }
 
@@ -585,7 +598,8 @@ function familiesOf(tree, leaves, timed) {
   const join = (a, b) => { boss.set(find(a), find(b)); };
   const seeds = leaves.map((leaf) => {
     const around = tree.chainOf(leaf).filter((g) => g.keys.length || g.start > 0 || g.repeat > 1);
-    return around.length ? around[around.length - 1].id : leaf.id;
+    // (the bands of an object with colours across it, js/shades.js, are one object in the show: one family)
+    return around.length ? around[around.length - 1].id : (originOf(leaf) || leaf).id;
   });
   for (const seed of seeds) if (!boss.has(seed)) boss.set(seed, seed);
   const first = new Map(); // a stretch of time in which something flies -> the family that flew then first
@@ -681,6 +695,42 @@ function timedCallLines(t, set, points, table, width, hue, helper) {
   if (helper.families) tail.push(t.family);
   while (tail.length && !tail[tail.length - 1]) tail.pop();
   lines.push('], [', ...table, `]${tail.map((v) => `, ${v}`).join('')})`);
+  return lines;
+}
+
+/**
+ * Lines of one H(...) call: some of the points of the bands of an object with
+ * colours across its shape (`members`: [t, set] of every band, see timedOf),
+ * the points `from` to `from + take` of all of them counted through, and some
+ * of the pieces they share.
+ */
+function bandCallLines(members, from, take, table, width, hue, helper) {
+  const [first] = members[0];
+  const tokens = [`H(${lit(first.texture)},`];
+  let at = 0;
+  let open = '[';
+  for (const [t, set] of members) {
+    const size = set.points.length / set.stride;
+    const lo = Math.max(from, at);
+    const hi = Math.min(from + take, at + size);
+    at += size;
+    if (hi <= lo) continue;
+    // its colour (with colours that change: the list of them), and the second one when it is another
+    const colours = (n) => (hue ? `[${t.palette.map((pair) => lit(pair[n])).join(', ')}]` : lit(t.palette[0][n]));
+    const two = t.palette.some((pair) => String(pair[0]) !== String(pair[1]));
+    const points = set.points.slice((lo - (at - size)) * set.stride, (hi - (at - size)) * set.stride);
+    tokens.push(`${open}[${colours(0)},${two ? ` ${colours(1)},` : ''} [${points[0]},`, ...points.slice(1).map((v) => `${v},`));
+    tokens[tokens.length - 1] = tokens[tokens.length - 1].replace(/,$/, ']],');
+    open = '';
+  }
+  tokens[tokens.length - 1] = tokens[tokens.length - 1].replace(/,$/, '],');
+  tokens.push(`${lit(first.o)},`, `${members[0][1].q}, [`);
+  const lines = pack(tokens, width - 2).map((l, i) => (i ? '  ' : '') + l);
+  const tail = [];
+  if (helper.darken) tail.push(first.darken ? 1 : 0);
+  if (helper.families) tail.push(first.family);
+  while (tail.length && !tail[tail.length - 1]) tail.pop();
+  lines.push(...table, `]${tail.map((v) => `, ${v}`).join('')})`);
   return lines;
 }
 
@@ -822,14 +872,17 @@ export function generateCode(objects, options = {}) {
   const world = opts.target === 'world';
   const asFunction = opts.target === 'function'; // see the top of the file
   const name = /^[A-Za-z_$][\w$]*$/.test(opts.name || '') ? opts.name : 'psPlay';
-  const tree = sceneTree(objects);
+  // An object with colours across its shape is written as several: its bands, each in one colour (js/shades.js).
+  const tree = sceneTree(shaded(objects));
   const groups = buildGroups(tree, opts);
   const timedLeaves = tree.leaves().filter((o) => !tree.plain(o));
   const timed = timedLeaves.map((o) => timedOf(o, tree, opts));
+  // (the bands of one object with colours across it: written together, see below)
+  timed.forEach((t, i) => { t.origin = (originOf(timedLeaves[i]) || {}).id || null; });
   const families = {}; // the id of every object with timing -> the number of its family
   familiesOf(tree, timedLeaves, timed).forEach((number, i) => {
     timed[i].family = number;
-    families[timedLeaves[i].id] = number;
+    families[(originOf(timedLeaves[i]) || timedLeaves[i]).id] = number;
   });
   const base = buildBase(groups);
   const useExpand = groups.some((g) => g.style.expand);
@@ -860,7 +913,22 @@ export function generateCode(objects, options = {}) {
     per: 1,
     lines: (from, take) => callLines(g, base, g.data.slice(from * 3, (from + take) * 3), opts.width),
   }));
-  for (const [t, set] of timed.flatMap((t) => t.sets.map((set) => [t, set]))) {
+  // The bands of an object with colours across its shape that come one after
+  // the other and do the very same thing: one H(...) for all of them, with
+  // their pieces written once. Everything else: a T(...) for each.
+  const alike = (a, b) => a[0].origin && a[0].origin === b[0].origin && a[0].sets.length === 1 && b[0].sets.length === 1
+    && a[1].stride === 3 && b[1].stride === 3 && a[1].q === b[1].q && a[0].texture === b[0].texture && a[0].family === b[0].family
+    && a[0].darken === b[0].darken && a[0].palette.length === b[0].palette.length && JSON.stringify(a[0].o) === JSON.stringify(b[0].o)
+    && JSON.stringify(tuplesOf(a[1], grow)) === JSON.stringify(tuplesOf(b[1], grow));
+  const batches = []; // each: [[t, set], ...] that are written together
+  for (const entry of timed.flatMap((t) => t.sets.map((set) => [t, set]))) {
+    const last = batches[batches.length - 1];
+    if (last && alike(last[0], entry)) last.push(entry);
+    else batches.push([entry]);
+  }
+  let useBands = false;
+  for (const members of batches) {
+    const [t, set] = members[0];
     // A table of pieces that would fill most of a code block on its own is
     // cut into runs; every run comes with the points again.
     const runs = [];
@@ -876,6 +944,15 @@ export function generateCode(objects, options = {}) {
     runs.push(run);
     for (const pieces of runs) {
       const table = tableLines(pieces, opts.width);
+      if (members.length > 1) {
+        useBands = true;
+        units.push({
+          atoms: members.reduce((n, [, band]) => n + band.points.length / band.stride, 0),
+          per: pieces.length,
+          lines: (from, take) => bandCallLines(members, from, take, table, opts.width, hue, helpers.timed),
+        });
+        continue;
+      }
       units.push({
         atoms: set.points.length / set.stride,
         per: pieces.length,
@@ -884,6 +961,7 @@ export function generateCode(objects, options = {}) {
       });
     }
   }
+  if (useBands) helpers.timed.bands = true;
   const particles = units.reduce((n, u) => n + u.atoms * u.per, 0);
   const play = timed.length ? PLAY_LINES : [];
   const footer = world

@@ -21,6 +21,7 @@ import { sanitizeScene, newId, MAX_PLAYS, MAX_DEPTH } from './scene.js';
 import { sanitizeCode, newNodeId } from './nodes.js';
 import { formPoints, formKey } from './forms.js';
 import { MAX_POINTS } from './deform.js';
+import { shadeOf, BANDS, RAINBOW_BANDS } from './shades.js';
 
 /** Where the studio is on the web: for a link made in a copy that was opened from a file. */
 export const HOME = 'https://epicoo00000.github.io/Bloxd-Particle-studio/';
@@ -314,7 +315,9 @@ export function loadOf(objects) {
       keys += p.keys.length;
     }
     const ways = Math.min(MAX_PLAYS, plays) * (1 + keys);
-    load.plans += ways;
+    // (colours across a shape, js/shades.js: every band of it is planned like an object)
+    const shade = shadeOf(o);
+    load.plans += ways * (shade ? Math.min(pointsOf(o), shade.rainbow ? RAINBOW_BANDS : BANDS) : 1);
     load.particles += ways * Math.max(pointsOf(o), ...o.keys.map((key) => (key.form ? pointsOf(key.form) : 0)));
     if (load.particles > 1e9) break;
   }

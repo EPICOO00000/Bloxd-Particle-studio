@@ -18,6 +18,7 @@ import {
 } from './motion.js';
 import { formName, formPoints, basePoints, PATH, CLOUD, TEXT, PATH_MODES, MAX_NODES } from './forms.js';
 import { TEXT_STYLES, MAX_TEXT, MAX_OUTLINED, cleanText, unwritable, styleFor, textCount, textMin } from './writing.js';
+import { SHADES, isShade, shadeById, shadeOf, partnerColor } from './shades.js';
 import { DEFORMERS, DEFORMER_BY_ID, newDeformer, handlesOf, dragHandle, MAX_DEFORMERS, MAX_POINTS } from './deform.js';
 import { generateCode, LIMITS, PRECISIONS } from './codegen.js';
 import {
@@ -901,15 +902,45 @@ function lookSection(obj) {
     onchange: () => { edit((o) => { o.blend = Number(blend.value); }); commit(); blend.blur(); },
   }, BLEND_MODES.map((b) => h('option', { value: b.id }, `${b.name} (${b.id})`)));
   fields.push({ sync: () => { const o = selectedObject(); if (o) blend.value = String(o.blend); } });
+  // Colours across the shape (js/shades.js): its two colours from one side to the other, or a rainbow.
+  const shade = h('select', {
+    id: 'shade', 'aria-label': 'How the colours go across the shape',
+    onchange: () => {
+      edit((o) => {
+        if (!isShade(shade.value)) delete o.shade;
+        else {
+          o.shade = shade.value;
+          if (!shadeById(o.shade).rainbow && o.color2 === null) o.color2 = partnerColor(o.color); // (two colours need a second one)
+        }
+      });
+      commit();
+      renderInspector();
+      shade.blur();
+    },
+  }, h('option', { value: '' }, obj.color2 !== null ? 'Mixed at random' : 'One colour'),
+  h('optgroup', { label: 'Two colours across the shape' }, SHADES.filter((s) => !s.rainbow).map((s) => h('option', { value: s.id }, s.name))),
+  h('optgroup', { label: 'A rainbow across the shape' }, SHADES.filter((s) => s.rainbow).map((s) => h('option', { value: s.id }, s.name))));
+  fields.push({ sync: () => { const o = selectedObject(); if (o) shade.value = o.shade || ''; } });
+  const shadeSays = (o) => {
+    const way = shadeById(o.shade);
+    if (!way) return '';
+    if (!shadeOf(o)) return 'A key turns this shape into another one (a morph): then colours cannot go across it, and it looks as it does without them.';
+    return way.rainbow ? `${way.about} A rainbow has its own colours: the ones above are not used.` : way.about;
+  };
   return category('look', 'Look', [
     h('div', { class: 'tex-grid' }, texButtons),
     h('p', { class: 'tex-name' }, texName, h('span', { class: 'note' }, texNote)),
     row('Colour', colorControl((o) => o.color, setColor, 'Colour')),
     swatches(setColor),
     row('Mix with', inline(
-      checkbox('second colour', (o) => o.color2 !== null, (o, on) => { o.color2 = on ? '#ffffff' : null; }),
+      checkbox('second colour', (o) => o.color2 !== null, (o, on) => {
+        o.color2 = on ? '#ffffff' : null;
+        if (!on && o.shade && !shadeById(o.shade).rainbow) delete o.shade; // (two colours across the shape: gone with the second one)
+      }),
       obj.color2 !== null ? colorControl((o) => o.color2 || '#ffffff', (o, v) => { o.color2 = v; }, 'Second colour') : null)),
-    obj.color2 !== null ? note('Each particle gets a random colour between the two.') : null,
+    obj.color2 !== null && !obj.shade ? note('Each particle gets a random colour between the two.') : null,
+    obj.shape !== 'point' ? row('Colours', shade) : null,
+    obj.shape !== 'point' ? liveNote(shadeSays) : null,
     row('Size', sliderPair({ get: (o) => o.size, set: (o, v) => { o.size = v; if (o.size2 !== null) o.size2 = Math.max(o.size2, v); }, min: 0.05, max: 2, step: 0.05, numMax: 50, label: 'Particle size' })),
     row('Random', inline(
       checkbox('sizes up to', (o) => o.size2 !== null, (o, on) => { o.size2 = on ? round(o.size * 2, 2) : null; }),

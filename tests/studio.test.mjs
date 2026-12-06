@@ -1533,6 +1533,10 @@ onPlayerChat = (playerId: any, said: string): boolean | undefined => (said.lengt
     // one is hidden by darkening (blend mode 0) and one is not
     [createObject('circle', { id: 'a', count: 5, expand: 1 }), createObject('circle', { id: 'b', count: 5 })],
     [createObject('circle', { id: 'a', count: 5, start: 1 }), createObject('circle', { id: 'b', count: 5, start: 1, blend: 0 })],
+    // colours across a shape (js/shades.js): its bands are written with H(...), with and without what T(...) can be told at its end
+    [createObject('circle', { id: 'a', count: 9, start: 1, shade: 'rainbow-round' })],
+    [createObject('circle', { id: 'a', count: 9, start: 1, blend: 0, color2: '#00ff00', shade: 'up', keys: [key(1, { color: '#ff0000', color2: '#0000ff', size: 2 })] }),
+      createObject('circle', { id: 'b', count: 5, start: 2, keys: [key(1, { pos: [3, 3, 3] })] }), createObject('heart', { id: 'c', color2: '#00ff00', shade: 'side' })],
     [],
   ];
   for (const list of looks) fine(worldCode(scene(...list), { graph: sanitizeGraph(null), own: '', lang: 'ts' }).code, JSON.stringify(list).slice(0, 80));
