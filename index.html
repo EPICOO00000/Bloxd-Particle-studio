@@ -9,6 +9,23 @@
 <link rel="stylesheet" href="css/style.css?v=1f6ae2d4">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
+  The card that Discord and other chats show for a link to the page: a title, a line of words and a picture.
+  Whoever reads this does not run the page, and does not see what follows a "#": the card is the same for
+  every share link. The addresses are whole ones (a card cannot follow "docs/card.png").
+-->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bloxd Particle Studio">
+<meta property="og:title" content="Bloxd Particle Studio: draw with particles in 3D">
+<meta property="og:description" content="Shapes, text, pictures and effects that move, made of particles. Then copy the code into your Bloxd world. Free, in your browser: nothing to install, no account.">
+<meta property="og:url" content="https://epicoo00000.github.io/Bloxd-Particle-studio/">
+<meta property="og:image" content="https://epicoo00000.github.io/Bloxd-Particle-studio/docs/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dragon made of particles breathes fire in Bloxd Particle Studio.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#4f94f1">
+<!--
   Every script is asked for with its version in its address. A browser keeps the files of a page
   for some minutes: without the versions, a reload after an update runs the new page with old scripts.
   (A browser that does not know import maps asks for the plain addresses, as before.)
@@ -106,7 +123,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = 'b16ffcb78914';
+  var mine = '3f3bb23f7390';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {

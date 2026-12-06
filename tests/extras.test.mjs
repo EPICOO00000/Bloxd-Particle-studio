@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { createObject, createGroup, sanitizeScene, sanitizeObject, computeParticles, localPoints } from '../js/scene.js';
 import { generateCode, LIMITS } from '../js/codegen.js';
 import { formPoints, formName, sanitizeForm, isCustom, TEXT, CLOUD } from '../js/forms.js';
-import { makeLink, readLink, payloadOf, sceneText, shareData, loadOf } from '../js/share.js';
+import { makeLink, readLink, payloadOf, sceneText, shareData, loadOf, HOME } from '../js/share.js';
 import { SHADES, BANDS, RAINBOW_BANDS, isShade, shadeOf, alongOf, bandsOf, shaded, originOf, hueColor, partnerColor } from '../js/shades.js';
 import {
   PICTURE_SIZES, PICTURE_COLOURS, SMALLEST_DOT, MANY_DOTS, blockSize, shrinkPicture, backgroundOf, hasBackground, shownDots, reducePicture,
@@ -969,4 +969,29 @@ test('the page on a phone: one screen, the 3D view in sight, one part at a time,
   assert.ok(app.includes("byFinger ? category('fingers', 'With your fingers', ["), 'what fingers do is listed where the keyboard is');
   assert.ok(read('js/viewport.js').includes("gizmo.setSize(window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1.25 : 0.9);"), 'bigger arrows for a finger');
   assert.ok(html.includes('<li><b>Phones and tablets.</b> The page is one screen:'), 'the About window says what there is');
+});
+
+// ---------------------------------------------------------------- the card of a link
+
+test('the card of a link: a title, words and a picture that a chat can fetch', () => {
+  const html = read('index.html');
+  const meta = (key) => (new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`).exec(html) || [])[1];
+  assert.equal(meta('og:type'), 'website');
+  assert.equal(meta('og:url'), HOME);
+  assert.equal(meta('og:image'), `${HOME}docs/card.png`, 'a whole address: a card cannot follow a path');
+  assert.equal(meta('twitter:card'), 'summary_large_image');
+  assert.ok(meta('og:title').startsWith('Bloxd Particle Studio') && meta('og:title').length <= 60);
+  assert.ok(meta('og:description').length >= 80 && meta('og:description').length <= 200);
+  assert.ok(meta('og:image:alt').length > 20);
+  assert.ok(/^#[0-9a-f]{6}$/.test(meta('theme-color')));
+  // the picture is there, a PNG of the size the page says
+  const png = fs.readFileSync(new URL('../docs/card.png', import.meta.url));
+  assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Number(meta('og:image:width')), Number(meta('og:image:height'))]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  assert.ok(png.length < 1024 * 1024, 'light enough for a chat to fetch');
+  // only the page on the web has a card: the single file has no address
+  const web = html.slice(html.indexOf('<!-- web only: start'), html.indexOf('<!-- web only: end -->'));
+  assert.ok(web.includes('property="og:image"'));
+  assert.ok(!read('START-HERE.html').includes('og:image'));
 });
