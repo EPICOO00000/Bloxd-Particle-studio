@@ -810,7 +810,7 @@ test('preview: still picture, motion, fade and end of life', () => {
 // ---------------------------------------------------------------- textures
 
 test('every official texture name has an image file', () => {
-  assert.equal(TEXTURES.length, 13);
+  assert.equal(TEXTURES.length, 15);
   for (const name of TEXTURES) {
     const png = fs.readFileSync(new URL(`textures/${name}.png`, root));
     assert.equal(png.subarray(1, 4).toString(), 'PNG', name);
@@ -1317,9 +1317,11 @@ test('time: scenes without timing export exactly the code they always did', () =
   assert.equal(forty.join(' '), 'line circle disc arc square grid triangle polygon star heart cross rays spiral wave rectangle rounded diamond oval '
     + 'semicircle sector rings2 target righttri frame zigzag squarewave squarespiral stadium thickplus net fill-polygon fill-star fill-heart fill-ring '
     + 'sphere dome cube lattice cylinder cone');
+  // Keep the historical fixture on the original texture list as new textures are added.
+  const originalTextures = TEXTURES.slice(0, 13);
   const scene = () => forty.map((shape, i) => createObject(shape, {
     id: `o${i}`, pos: [i % 5 * 3 - 6, 1 + Math.floor(i / 5) * 3, (i % 3) * 2.5 - 2], rot: [i * 17, i * 31, i * 7],
-    scale: [1 + (i % 3) * 0.5, 1, 0.75], texture: TEXTURES[i % TEXTURES.length], color: rgbToHex([i * 10 % 256, 255 - i * 6, (i * 53) % 256]),
+    scale: [1 + (i % 3) * 0.5, 1, 0.75], texture: originalTextures[i % originalTextures.length], color: rgbToHex([i * 10 % 256, 255 - i * 6, (i * 53) % 256]),
     fade: i % 4 === 0, color2: i % 5 === 0 ? '#ffffff' : null, size2: i % 6 === 0 ? 0.8 : null, blend: i % 5,
     move: i % 7 === 0 ? [1, 2, -3] : [0, 0, 0], spread: i % 9 === 0 ? 0.5 : 0, expand: i % 11 === 0 ? 1.5 : 0,
     gravity: i % 13 === 0 ? -9.8 : 0, life: 1 + (i % 8), hidden: i % 17 === 0,

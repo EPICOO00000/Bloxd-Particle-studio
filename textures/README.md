@@ -4,7 +4,7 @@ The studio uses these pictures only to preview particles. The exported code
 never contains a picture: it only names a texture (`texture: "glint"`), and the
 game draws its own.
 
-The file names are the 13 texture names the Bloxd Code API accepts
+The file names are the 15 texture names the Bloxd Code API accepts
 (`api.playParticleEffect`, see <https://bloxd.io/docs/particles>).
 
 ## The 12 pictures taken from the game
@@ -40,17 +40,16 @@ Things worth knowing about them:
   mode 0 ignores see-through, so they show up in that mode. `js/scene.js`
   lists them in `HIDDEN_TEXELS`, and a test checks the list against the file.
 
-## The stand-in: `fishingFishSilhouette.png`
+## The stand-ins: `fishingFishSilhouette.png`, `snowflake.png` and `pixel_puff_6.png`
 
-This one is **not** the game's picture. The texture name is newer than every
-copy of the game code that could be found, so the real picture was not
-available. The file here is a simple 16×16 fish drawn for this project, so that
-the texture has something to show. The studio marks it with a `~`.
+These are **not** the game's pictures. The real pictures were not available.
+They are simple drawings for this project, so each texture has something to
+show. The studio marks each with a `~`. The pixel puff is a generic symbol, not
+a claim about the real effect's appearance.
 
-The exported name is still the official `fishingFishSilhouette`, so the game
-shows its real picture. Only the preview differs. To fix the preview, replace
-this file with the real picture (any small square PNG, white on see-through)
-and remove the name from `PLACEHOLDER_TEXTURES` in `js/scene.js`.
+The exported names are the official texture IDs, so the game uses its own
+pictures. Only the preview differs. To fix one, replace its file with the real
+picture and remove its name from `PLACEHOLDER_TEXTURES` in `js/scene.js`.
 
 ## `ui/code_block.png`
 
@@ -61,7 +60,7 @@ commit `2e793bc` (9 November 2026).
 
 ## Rights
 
-Everything in this folder except `fishingFishSilhouette.png` is Bloxd artwork.
+Everything in this folder except the three stand-ins is Bloxd artwork.
 It is not covered by this repository's Apache licence, and neither source
 states a licence for it. It is included so that a fan tool can preview the
 game's particles. Being publicly reachable does not mean it may be freely

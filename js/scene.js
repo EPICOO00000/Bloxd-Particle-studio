@@ -23,9 +23,10 @@ export { LIFE_PER_SECOND, FADE_START, rotationMatrix };
 export const TEXTURES = [
   'arrow', 'bubble', 'critical_hit', 'drift', 'effect_5', 'fishingFishSilhouette',
   'generic_2', 'glint', 'heart', 'scary_face', 'soul_0', 'square_particle', 'z-particle',
+  'snowflake', 'pixel_puff_6', // appended to keep existing texture order stable
 ];
 /** Textures whose preview image is a hand-drawn stand-in (see textures/README.md). */
-export const PLACEHOLDER_TEXTURES = ['fishingFishSilhouette'];
+export const PLACEHOLDER_TEXTURES = ['fishingFishSilhouette', 'snowflake', 'pixel_puff_6'];
 
 /**
  * Texels of the game's PNGs that are fully transparent but not black, as
