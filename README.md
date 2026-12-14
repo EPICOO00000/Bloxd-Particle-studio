@@ -908,7 +908,7 @@ paste it in place of what is there. With TypeScript, rename `index.js` to
 
 | Setting | Meaning |
 |---|---|
-| Texture | One of the 13 particle pictures the game offers. |
+| Texture | One of the 15 particle pictures the game offers. |
 | Colour | Tints the picture. "Second colour" gives every particle a random mix of the two. |
 | Colours | Shapes only. How the two colours, or a rainbow, go across the shape. See [Colours across a shape](#colours-across-a-shape). |
 | Text, Written | A text of your own only. What it says, and how it is written. See [Your own text](#your-own-text). |
@@ -1029,10 +1029,10 @@ paste it in place of what is there. With TypeScript, rename `index.js` to
 - **Stacked code blocks.** The game's documentation says touching code blocks
   run together but not how far that reaches along a stack, so a tall stack may
   need more than one click.
-- **One preview picture is a stand-in.** The real picture for
-  `fishingFishSilhouette` could not be obtained, so the studio shows its own
-  drawing of a fish, marked `~`. The game still shows the real one. See
-  [textures/README.md](textures/README.md).
+- **Three preview pictures are stand-ins.** The real pictures for
+  `fishingFishSilhouette`, `snowflake` and `pixel_puff_6` could not be obtained,
+  so the studio shows its own drawings, marked `~`. The game uses its real
+  pictures. See [textures/README.md](textures/README.md).
 
 ## For developers
 
