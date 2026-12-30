@@ -451,7 +451,7 @@ colour or texture across the scene, including hidden objects. Animation keys and
 game effects are not changed. Undo reverses the operation.
 
 **Settings › Scene history** keeps up to eight earlier saved states per scene in
-this browser. It compares object counts and added, removed and changed objects
+this browser. It compares object counts, names, changed fields and scene settings
 against the current state; restore replaces the current scene. Recently deleted
 scenes can be recovered from **My scenes**. These are bounded browser storage,
 not a backup: clearing site data, storage limits or using another device can lose
@@ -464,10 +464,13 @@ preserve the group's placement and animation. The library stays in this browser.
 
 ### Sketch a path
 
-Use **Add › Sketch a path** to draw with a mouse or finger on the sketch pad.
-Choose snapping, symmetry, smoothing or a closed path, and erase points if
-needed. Add the result as a normal particle path; select it and use Shape Studio
-to refine it. The pad draws in its own plane rather than directly on 3D objects.
+Use **Add › Sketch a path** to draw with a mouse or finger directly over the
+3D view. The sketch is placed on a fixed upright plane through the code block;
+turn the camera toward that plane before drawing. Choose snapping, symmetry,
+smoothing or a closed path, and erase nearby points if needed. A new stroke
+replaces the previous one. Add the result as a normal particle path; select it
+and use Shape Studio to refine or move it. **Use sketch pad** opens a separate
+2D drawing surface as an alternative.
 
 ### Mirror copies
 

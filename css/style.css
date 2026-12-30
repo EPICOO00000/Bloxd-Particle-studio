@@ -788,3 +788,9 @@ dialog::backdrop { background: #000a; }
 .sketch-canvas { display: block; width: min(100%, 72vh); height: auto; border: 1px solid #52617c; border-radius: 6px; touch-action: none; cursor: crosshair; }
 .sketch-options { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .sketch-options label { white-space: nowrap; }
+
+/* Drawing takes over only the view; scene panels remain available. */
+.stage canvas.sketch-in-view { z-index: 20; cursor: crosshair; }
+.sketch-view-controls { position: absolute; z-index: 21; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid #53647e; border-radius: 8px; background: rgba(18, 26, 41, .96); max-height: 45%; overflow: auto; }
+.sketch-view-controls label { white-space: nowrap; }
+.sketch-view-info { flex-basis: 100%; font-size: .8rem; }

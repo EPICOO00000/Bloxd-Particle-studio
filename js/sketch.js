@@ -21,3 +21,10 @@ export function sketchNodes(points, mirror = false) {
   if (mirror) clean = [...clean, ...clean.slice().reverse().map(([x,y,z]) => [-x || 0,y,z])];
   return clean;
 }
+
+/** Remove source points near the eraser, including their mirrored copies. */
+export function eraseSketchPoints(points, point, mirror = false, radius = 0.3) {
+  if (!Array.isArray(points) || !Array.isArray(point) || !point.slice(0, 2).every(Number.isFinite)) return points;
+  return points.filter((q) => Math.hypot(q[0] - point[0], q[1] - point[1]) > radius
+    && (!mirror || Math.hypot(-q[0] - point[0], q[1] - point[1]) > radius));
+}

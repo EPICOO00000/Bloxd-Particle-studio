@@ -41,10 +41,10 @@ import { sceneText, shareData, SHARE_ERRORS } from './share.js';
 import { createLibrary, browserStores, cleanName, cleanThumb, fileNameOf, nameOfFile, markOf, MAX_SCENES } from './library.js';
 import { createScenes } from './library-ui.js';
 import { multiEdit, replaceAppearance } from './multi-edit.js';
-import { createRevisions } from './revisions.js';
+import { createRevisions, compareRevisions } from './revisions.js';
 import { createTrash } from './trash.js';
 import { captureObjects, insertObjects, createObjectLibrary } from './object-library.js';
-import { sketchPoint, sketchNodes, SKETCH_WIDTH, SKETCH_HEIGHT, SKETCH_SCALE } from './sketch.js';
+import { sketchPoint, sketchNodes, eraseSketchPoints, SKETCH_WIDTH, SKETCH_HEIGHT, SKETCH_SCALE } from './sketch.js';
 import { createTimeline } from './timeline.js';
 import { assetUrl } from './assets.js';
 import { $, h, clone, round, selectOnEntry, category, recall, recalled, keep } from './ui.js';
@@ -104,6 +104,7 @@ Object.defineProperty(state, 'selected', {
   set: (id) => { state.selection = id ? [id] : []; },
 });
 let viewport = null;
+let closeSketchInView = null;
 let timeline = null;
 let codeWindow = null;
 let share = null; // the Share window, and what reads a share link (js/share-ui.js)
@@ -187,6 +188,11 @@ function takeRecord(id, raw) {
   state.objects = sanitizeScene(raw).objects;
   applyExportOptions(raw.export);
   state.code = sanitizeCode(raw.code);
+  state.sky = !!raw.sky;
+  state.snap = !!raw.snap;
+  if ($('#sky')) $('#sky').checked = state.sky;
+  if ($('#snap')) $('#snap').checked = state.snap;
+  if (viewport) { viewport.setTheme(state.sky ? 'sky' : 'dark'); viewport.setSnap(state.snap); }
   const time = (v) => (Number.isFinite(v) && v > 0 ? v : Date.now());
   Object.assign(current, {
     id, name: cleanName(raw.name) || 'Scene', named: raw.named === true, created: time(raw.created), updated: time(raw.updated),
@@ -269,15 +275,17 @@ function store() {
   }
   if (changed) {
     current.text = text;
-    current.updated = Date.now();
+    current.updated = Math.max(Date.now(), current.updated + 1);
   }
   const kept = library.write(current.id, {
     ...fileData(), named: current.named, created: current.created, updated: current.updated, thumb: current.thumb, link: current.link,
   });
   // The live scene has priority over its optional history: never fill storage
   // with a revision before trying to save the scene itself.
+  let revisionSaved = null;
   if (kept && changed && there && !moved) {
     const saved = revisions.save(current.id, there);
+    revisionSaved = saved;
     if (!saved && !revisionWarning) {
       revisionWarning = true;
       toast('Could not keep an earlier version in this browser. The current scene can still be saved as a file.', 'warn');
@@ -292,6 +300,7 @@ function store() {
     toast('The store of this browser is full, so this scene is only kept until the page is closed. Save it as a file, or delete scenes in My scenes.', 'warn');
   }
   if (kept) unkeptTold = false;
+  return { kept, revisionSaved };
 }
 let unkeptTold = false; // the words about a full store were said (once, until there is room again)
 
@@ -316,9 +325,10 @@ function commit() {
     future.length = 0;
     arrayStep = null;
   }
-  store();
+  const saved = store();
   renderList();
   updateHistoryButtons();
+  return saved;
 }
 
 function restore(json) {
@@ -1669,13 +1679,18 @@ function revisionsSection() {
     list.replaceChildren(...(entries.length ? entries.map((entry, index) => {
       const size = entry.data.objects.length;
       const date = new Date(entry.time).toLocaleString();
-      const oldById = new Map(entry.data.objects.filter((o) => o && typeof o.id === 'string').map((o) => [o.id, o]));
-      const nowById = new Map(state.objects.map((o) => [o.id, o]));
-      const added = [...nowById.keys()].filter((id) => !oldById.has(id)).length;
-      const removed = [...oldById.keys()].filter((id) => !nowById.has(id)).length;
-      const modified = [...nowById.keys()].filter((id) => oldById.has(id) && JSON.stringify(nowById.get(id)) !== JSON.stringify(oldById.get(id))).length;
+      const diff = compareRevisions(entry.data, fileData());
+      const details = [
+        ...diff.added.map((name) => `Added: ${name}`),
+        ...diff.removed.map((name) => `Removed: ${name}`),
+        ...diff.changed.map(({ name, fields }) => `Changed: ${name} (${fields.join(', ')})`),
+        ...diff.settings.map((key) => `Changed scene setting: ${key}`),
+      ];
       return h('div', { class: 'revision-row' },
-        h('span', {}, `${date} · ${plural(size, 'object')} · since then: ${added} added, ${removed} removed, ${modified} changed`),
+        h('div', {}, h('span', {}, `${date} · ${plural(size, 'object')} · since then: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.changed.length} changed`),
+          h('details', {}, h('summary', {}, 'Compare changes'), details.length
+            ? h('ul', {}, details.slice(0, 100).map((line) => h('li', {}, line)), details.length > 100 ? h('li', {}, `And ${details.length - 100} more changes`) : null)
+            : note('No differences in objects or scene settings.'))),
         h('button', { type: 'button', onclick: () => {
           if (!confirm(`Restore the version from ${date}? The current version is kept in the journal if the browser has room.`)) return;
           try {
@@ -1689,15 +1704,18 @@ function revisionsSection() {
             if (typeof data.sky === 'boolean') { state.sky = data.sky; $('#sky').checked = data.sky; if (viewport) viewport.setTheme(data.sky ? 'sky' : 'dark'); }
             if (typeof data.snap === 'boolean') { state.snap = data.snap; $('#snap').checked = data.snap; if (viewport) viewport.setSnap(data.snap); }
             state.selection = []; state.time = 0;
-            commit(); renderInspector(); refresh();
-            toast('Earlier version restored. Your previous version is in Scene history if the browser had room.');
+            const saved = commit(); renderInspector(); refresh();
+            if (saved && !saved.kept) toast('Restored in this tab, but browser storage is full. Save a scene file before closing.', 'warn');
+            else if (saved && saved.revisionSaved === false) toast('Restored, but the previous version could not be kept in Scene history. Save important scenes as files.', 'warn');
+            else if (saved && saved.revisionSaved === true) toast('Earlier version restored. The previous version is in Scene history.');
+            else toast('Earlier version restored. Check My scenes if another tab changed this scene.');
           } catch { toast('That version could not be read. Nothing was restored.', 'warn'); }
         } }, 'Restore'));
     }) : [note('No earlier versions kept for this scene yet.')]));
   };
   show();
   return category('revisions', 'Scene history', [
-    note('Up to eight earlier saved versions of this scene, kept in this browser. Compare object counts and changes against the current scene before restoring. Storage can be cleared by the browser; Save a file for a separate backup.'),
+    note('Up to eight earlier saved versions of this scene, kept in this browser. Compare objects and scene settings against the current scene before restoring. Storage can be cleared by the browser; Save a file for a separate backup.'),
     h('button', { type: 'button', onclick: show }, 'Refresh'), list,
   ]);
 }
@@ -1743,8 +1761,8 @@ function nothingSelected() {
   ];
 }
 
-/** A touch-friendly sketch pad. The result is an ordinary editable drawn path. */
-function openSketch() {
+/** A touch-friendly alternative sketch pad. */
+function openSketchPad() {
   let dialog = document.getElementById('sketch-dialog');
   if (dialog) dialog.remove();
   let points = [], drawing = false;
@@ -1774,7 +1792,7 @@ function openSketch() {
   const position = (event) => { const r = canvas.getBoundingClientRect(); return sketchPoint((event.clientX-r.left)*canvas.width/r.width, (event.clientY-r.top)*canvas.height/r.height, snap.checked); };
   const apply = (event) => {
     const p = position(event);
-    if (tool.value === 'erase') points = points.filter((q) => Math.hypot(q[0]-p[0], q[1]-p[1]) > 0.3);
+    if (tool.value === 'erase') points = eraseSketchPoints(points, p, mirror.checked);
     else if (!points.length || Math.hypot(points[points.length-1][0]-p[0], points[points.length-1][1]-p[1]) >= 0.08) {
       points.push(p);
       if (points.length > 1200) points = sketchNodes(points, false);
@@ -1802,6 +1820,92 @@ function openSketch() {
       h('div', { class: 'sketch-options' }, tool, h('label', {}, snap, ' Snap'), h('label', {}, mirror, ' Mirror'), h('label', {}, smooth, ' Smooth'), h('label', {}, closed, ' Closed')),
       canvas, info, h('div', { class: 'buttons' }, h('button', { type: 'button', onclick: () => { points = []; redraw(); } }, 'Clear'), h('button', { type: 'button', class: 'primary', onclick: add }, 'Add to scene'))));
   document.body.append(dialog); redraw(); dialog.showModal();
+}
+
+/** Draw directly over the 3D view on a fixed upright plane. The overlay takes
+ * pointer input so orbiting, selection and the transform gizmo cannot also act. */
+function openSketch() {
+  if (!viewport) { toast('The 3D view is not ready yet.', 'warn'); return; }
+  if (document.getElementById('sketch-in-view')) return;
+  stopPlaying(); endPick();
+  const sceneId = current.id;
+  const origin = [0.5, 2.5, 0.5];
+  let points = [], pointer = null, frame = 0, active = true;
+  const canvas = h('canvas', { id: 'sketch-in-view', class: 'sketch-in-view', 'aria-label': 'Draw in the 3D view' });
+  const ctx = canvas.getContext('2d');
+  const tool = h('select', { 'aria-label': 'Sketch tool' }, h('option', { value: 'draw' }, 'Draw'), h('option', { value: 'erase' }, 'Erase'));
+  const snap = h('input', { type: 'checkbox', 'aria-label': 'Snap sketch to half-block grid' });
+  const mirror = h('input', { type: 'checkbox', 'aria-label': 'Mirror sketch left to right' });
+  const smooth = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Smooth sketch' });
+  const closed = h('input', { type: 'checkbox', 'aria-label': 'Close sketch' });
+  const info = h('span', { class: 'sketch-view-info', 'aria-live': 'polite' }, 'Draw on the upright plane through the block.');
+  const close = () => { active = false; cancelAnimationFrame(frame); window.removeEventListener('keydown', key, true); canvas.remove(); controls.remove(); if (closeSketchInView === close) closeSketchInView = null; };
+  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+  const add = () => {
+    const nodes = sketchNodes(points, mirror.checked);
+    if (current.id !== sceneId) { info.textContent = 'The scene changed. Cancel and start again.'; return; }
+    if (nodes.length < 2) { info.textContent = 'Draw at least two different points first.'; return; }
+    if (state.objects.length >= MAX_OBJECTS) { info.textContent = `A scene can hold ${MAX_OBJECTS} objects and groups.`; return; }
+    const obj = createObject(PATH, { name: uniqueName(state.objects, 'Sketch'), pos: origin, count: Math.min(MAX_COUNT, Math.max(60, nodes.length)), texture: state.style.texture, color: state.style.color,
+      path: { nodes, closed: closed.checked || mirror.checked, smooth: smooth.checked, mode: 'line' } });
+    state.objects.push(obj); state.selection = [obj.id]; state.time = 0;
+    close(); commit(); renderInspector(); refresh();
+    toast('Sketch added. Use Shape Studio to adjust its corners, curve or fill.');
+  };
+  const controls = h('div', { class: 'sketch-view-controls', role: 'group', 'aria-label': 'Draw in view controls' },
+    h('strong', {}, 'Draw in view'), tool,
+    h('label', {}, snap, ' Snap'), h('label', {}, mirror, ' Mirror'), h('label', {}, smooth, ' Smooth'), h('label', {}, closed, ' Closed'),
+    h('button', { type: 'button', onclick: () => { points = []; } }, 'Clear'),
+    h('button', { type: 'button', class: 'primary', onclick: add }, 'Add to scene'),
+    h('button', { type: 'button', onclick: close }, 'Cancel'),
+    h('button', { type: 'button', onclick: () => { close(); openSketchPad(); } }, 'Use sketch pad'), info);
+  const stage = $('#view').parentElement;
+  stage.append(canvas, controls);
+  closeSketchInView = close;
+  window.addEventListener('keydown', key, true);
+  const position = (event) => {
+    const hit = viewport.pointOnSketchPlane(event.clientX, event.clientY, origin[2]);
+    if (!hit) { info.textContent = 'Turn the view toward the front of the plane before drawing.'; return null; }
+    let x = hit[0] - origin[0], y = hit[1] - origin[1];
+    if (Math.abs(x) > 50 || Math.abs(y) > 50) { info.textContent = 'That point is too far away. Turn the view toward the plane.'; return null; }
+    if (snap.checked) { x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; }
+    return [Number(x.toFixed(3)) + 0, Number(y.toFixed(3)) + 0, 0];
+  };
+  const apply = (event) => {
+    const p = position(event);
+    if (!p) return;
+    if (tool.value === 'erase') points = eraseSketchPoints(points, p, mirror.checked);
+    else if (!points.length || Math.hypot(points.at(-1)[0] - p[0], points.at(-1)[1] - p[1]) >= 0.08) {
+      points.push(p);
+      if (points.length > 1200) points = sketchNodes(points);
+    }
+    info.textContent = `${sketchNodes(points, mirror.checked).length} corners · one stroke; a new stroke replaces it.`;
+  };
+  canvas.addEventListener('pointerdown', (event) => {
+    if (pointer !== null || event.button !== 0) return;
+    event.preventDefault(); pointer = event.pointerId; canvas.setPointerCapture(pointer);
+    if (tool.value === 'draw') points = [];
+    apply(event);
+  });
+  canvas.addEventListener('pointermove', (event) => { if (event.pointerId === pointer) { event.preventDefault(); apply(event); } });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, (event) => { if (event.pointerId === pointer) pointer = null; });
+  const redraw = () => {
+    if (!active) return;
+    const rect = canvas.getBoundingClientRect();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.round(rect.width * ratio)), height = Math.max(1, Math.round(rect.height * ratio));
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.clearRect(0, 0, rect.width, rect.height);
+    const nodes = sketchNodes(points, mirror.checked);
+    if (nodes.length) {
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+      nodes.forEach(([x, y, z], i) => { const p = viewport.screenPoint([x + origin[0], y + origin[1], z + origin[2]]); if (i) ctx.lineTo(p[0] - rect.left, p[1] - rect.top); else ctx.moveTo(p[0] - rect.left, p[1] - rect.top); });
+      if ((closed.checked || mirror.checked) && nodes.length > 2) ctx.closePath();
+      ctx.stroke();
+    }
+    frame = requestAnimationFrame(redraw);
+  };
+  redraw();
 }
 
 /** Save a selection without silently discarding animation from its parent. */
@@ -3041,6 +3145,7 @@ function settle() {
   if (codeWindow) codeWindow.close();
   if ($('#export-dialog').open) $('#export-dialog').close();
   if (share) share.hide();
+  if (closeSketchInView) closeSketchInView();
   state.selection = [];
   state.playing = false;
   state.time = 0;
