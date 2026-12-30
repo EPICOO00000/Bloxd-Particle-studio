@@ -205,6 +205,8 @@ function sanitizeGroup(o) {
       && Number.isFinite(t.length) && t.length >= 0.1 && t.length <= 30 && typeof t.fade === 'boolean'
       && typeof t.signature === 'string' && /^[a-z0-9]{1,32}$/.test(t.signature)) {
     out.liveTrail = { source: t.source, spacing: t.spacing, length: t.length, fade: t.fade, signature: t.signature };
+    if (typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color)) out.liveTrail.color = t.color.toLowerCase();
+    if (typeof t.size === 'number' && Number.isFinite(t.size) && t.size >= 0.01 && t.size <= 50) out.liveTrail.size = t.size;
   }
   return out;
 }

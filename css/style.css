@@ -498,6 +498,14 @@ dialog::backdrop { background: #000a; }
 }
 
 /* ---------- My scenes: a card for every scene the browser keeps ---------- */
+.scene-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.scene-filters label { display: flex; flex: 1 1 180px; flex-direction: column; gap: 3px; min-width: 0; }
+.scene-filters input, .scene-filters select, .scene-organize input { width: 100%; min-width: 0; }
+.scene-organize { font-size: 12px; }
+.scene-organize summary { cursor: pointer; color: var(--muted); }
+.scene-organize label { display: block; margin-top: 5px; }
+.scene-organize button { margin-top: 5px; }
+
 .dialog-text.muted { color: var(--muted); }
 .status .undo { margin-left: 10px; padding: 2px 9px; }
 .scene-grid {

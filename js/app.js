@@ -38,10 +38,11 @@ import { createCodeWindow } from './code-ui.js';
 import { sanitizeCode, WORLD_CHARS } from './nodes.js';
 import { createShare } from './share-ui.js';
 import { sceneText, shareData, SHARE_ERRORS } from './share.js';
-import { createLibrary, browserStores, cleanName, cleanThumb, fileNameOf, nameOfFile, markOf, MAX_SCENES } from './library.js';
+import { createLibrary, browserStores, cleanName, cleanThumb, cleanFolder, cleanTags, fileNameOf, nameOfFile, markOf, MAX_SCENES } from './library.js';
 import { createScenes } from './library-ui.js';
 import { multiEdit, replaceAppearance } from './multi-edit.js';
 import { makeTrail, syncTrails, MAX_TRAIL_PARTICLES } from './trails.js';
+import { animateAlongPath } from './path-motion.js';
 import { createRevisions, compareRevisions } from './revisions.js';
 import { createTrash } from './trash.js';
 import { captureObjects, insertObjects, createObjectLibrary } from './object-library.js';
@@ -129,7 +130,7 @@ const objectLibrary = createObjectLibrary(extraStore);
  * it (null: it is not there yet). Another tab that changes the scene changes
  * that: see store and catchUp.
  */
-const current = { id: '', name: 'Scene', named: false, created: 0, updated: 0, thumb: '', link: '', text: '', pictured: '', seen: null };
+const current = { id: '', name: 'Scene', named: false, created: 0, updated: 0, thumb: '', link: '', folder: '', tags: [], text: '', pictured: '', seen: null };
 /** The size of a scene's small picture. */
 const THUMB = [288, 180];
 /**
@@ -197,7 +198,7 @@ function takeRecord(id, raw) {
   const time = (v) => (Number.isFinite(v) && v > 0 ? v : Date.now());
   Object.assign(current, {
     id, name: cleanName(raw.name) || 'Scene', named: raw.named === true, created: time(raw.created), updated: time(raw.updated),
-    thumb: cleanThumb(raw.thumb), link: typeof raw.link === 'string' ? raw.link.slice(0, 20) : '', pictured: '', seen: stampOf(raw),
+    thumb: cleanThumb(raw.thumb), link: typeof raw.link === 'string' ? raw.link.slice(0, 20) : '', folder: cleanFolder(raw.folder), tags: cleanTags(raw.tags), pictured: '', seen: stampOf(raw),
   });
   current.text = contentText();
 }
@@ -221,7 +222,7 @@ function loadStored() {
   } catch { /* a scene that cannot be read: the page starts as on a first visit, and that scene stays where it is */ }
   const time = Date.now();
   Object.assign(current, {
-    id: library.newId(), name: library.nameFor('Scene', { numbered: true }), named: false, created: time, updated: time, thumb: '', link: '', pictured: '', seen: null,
+    id: library.newId(), name: library.nameFor('Scene', { numbered: true }), named: false, created: time, updated: time, thumb: '', link: '', folder: '', tags: [], pictured: '', seen: null,
   });
   return false;
 }
@@ -240,6 +241,7 @@ function applyExportOptions(raw) {
 const fileData = () => ({
   app: 'bloxd-particle-studio', version: 1, name: current.name, objects: state.objects,
   export: { target: state.export.target, precision: state.export.precision, hideDist: state.export.hideDist, worldPos: state.export.worldPos },
+  folder: current.folder, tags: current.tags,
   sky: state.sky, snap: state.snap, code: state.code,
 });
 
@@ -278,6 +280,7 @@ function store() {
     current.text = text;
     current.updated = Math.max(Date.now(), current.updated + 1);
   }
+  if (there) { current.folder = cleanFolder(there.folder); current.tags = cleanTags(there.tags); }
   const kept = library.write(current.id, {
     ...fileData(), named: current.named, created: current.created, updated: current.updated, thumb: current.thumb, link: current.link,
   });
@@ -1352,41 +1355,96 @@ function movesSection(node) {
   return category('moves', 'Ready-made moves', [row('Move', choose), box], { summary: h('span', {}, usable.map((m) => m.name).slice(0, 3).join(', ') + ' ...') });
 }
 
+/** Controls shared by new trails and existing linked trails. */
+function trailDesign(source, settings = {}) {
+  const spacing = selectOnEntry(h('input', { type: 'number', min: 0.05, max: 10, step: 0.05, value: settings.spacing ?? 0.25, 'aria-label': 'Trail spacing in seconds' }));
+  const length = selectOnEntry(h('input', { type: 'number', min: 0.1, max: 30, step: 0.1, value: settings.length ?? 1, 'aria-label': 'Trail length in seconds' }));
+  const fade = h('input', { type: 'checkbox', checked: settings.fade !== false, 'aria-label': 'Fade trail particles' });
+  const ownColor = h('input', { type: 'checkbox', checked: typeof settings.color === 'string', 'aria-label': 'Use a custom trail colour' });
+  const color = h('input', { type: 'color', value: settings.color || source.color || '#ffffff', 'aria-label': 'Trail colour' });
+  const ownSize = h('input', { type: 'checkbox', checked: typeof settings.size === 'number', 'aria-label': 'Use a custom trail size' });
+  const size = selectOnEntry(h('input', { type: 'number', min: 0.01, max: 50, step: 0.05, value: settings.size ?? source.size ?? 0.3, 'aria-label': 'Trail particle size' }));
+  const setEnabled = () => { color.disabled = !ownColor.checked; size.disabled = !ownSize.checked; };
+  ownColor.onchange = setEnabled; ownSize.onchange = setEnabled; setEnabled();
+  return {
+    values: () => ({ spacing: spacing.value, length: length.value, fade: fade.checked, color: ownColor.checked ? color.value : null, size: ownSize.checked ? size.value : null }),
+    rows: [row('Spacing', withUnit(spacing, 'seconds between particles')), row('Length', withUnit(length, 'seconds each particle stays')),
+      row('Ending', h('label', { class: 'check' }, fade, ' Fade out')),
+      row('Colour', inline(h('label', { class: 'check' }, ownColor, ' Custom'), color)),
+      row('Size', inline(h('label', { class: 'check' }, ownSize, ' Custom'), size))],
+  };
+}
+
 /** Create a trail as ordinary timed particles so preview and game export agree. */
 function trailSection(node) {
-  const spacing = selectOnEntry(h('input', { type: 'number', min: 0.05, max: 10, step: 0.05, value: 0.25, 'aria-label': 'Trail spacing in seconds' }));
-  const length = selectOnEntry(h('input', { type: 'number', min: 0.1, max: 30, step: 0.1, value: 1, 'aria-label': 'Trail length in seconds' }));
-  const fade = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Fade trail particles' });
+  const design = trailDesign(node);
   const linked = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Keep trail linked to this object' });
   const message = h('p', { class: 'note', 'aria-live': 'polite' });
   const make = () => {
     const source = selectedObject();
     if (!source || source.id !== node.id) return;
-    const made = makeTrail(state.objects, source.id, { spacing: spacing.value, length: length.value, fade: fade.checked, linked: linked.checked });
+    const made = makeTrail(state.objects, source.id, { ...design.values(), linked: linked.checked });
     if (made.error) { message.textContent = made.error; return; }
     take(made, { ids: [made.id], say: `Trail made with ${plural(made.count, 'particle')}. Undo removes it.` });
   };
   return category('trail', 'Particle trail', [
     note('Leave particles behind the moving centre of this object. Add keys or a ready-made move first.'),
-    row('Spacing', withUnit(spacing, 'seconds between particles')),
-    row('Length', withUnit(length, 'seconds each particle stays')),
-    row('Ending', h('label', { class: 'check' }, fade, ' Fade out')),
-    row('Link', h('label', { class: 'check' }, linked, ' Update when this object moves')),
+    ...design.rows, row('Link', h('label', { class: 'check' }, linked, ' Update when this object moves')),
     h('button', { type: 'button', onclick: make }, 'Create trail'), message,
-    note(`Creates up to ${MAX_TRAIL_PARTICLES} particles in a new group, using the starting texture, colour and size. It follows the centre, not random scatter. A linked trail updates when the source changes; editing the trail itself detaches it as an ordinary snapshot.`),
+    note(`Creates up to ${MAX_TRAIL_PARTICLES} particles in a new group. Unchecked colour and size follow the source. The trail follows the centre, not random scatter. Editing a linked trail itself detaches it as a snapshot.`),
   ]);
 }
 
 function linkedTrailSection(node) {
   const source = nodeOf(node.liveTrail.source);
+  const design = trailDesign(source || {}, node.liveTrail);
+  const message = h('p', { class: 'note', 'aria-live': 'polite' });
+  const apply = () => {
+    const tr = tree();
+    const excluded = new Set([node.id, ...tr.insideOf(node).map((o) => o.id)]);
+    const base = state.objects.filter((o) => !excluded.has(o.id));
+    const opts = design.values();
+    const checked = makeTrail(base, node.liveTrail.source, { ...opts, includeHidden: true });
+    if (checked.error) { message.textContent = checked.error; return; }
+    const next = { ...node.liveTrail, spacing: Number(opts.spacing), length: Number(opts.length), fade: opts.fade };
+    if (opts.color === null) delete next.color; else next.color = opts.color;
+    if (opts.size === null) delete next.size; else next.size = Number(opts.size);
+    node.liveTrail = next; commit(); renderInspector(); refresh();
+    toast('Trail design updated. Undo restores the previous design.');
+  };
   return category('linked-trail', 'Linked particle trail', [
     note(source ? `Following ${source.name}. Changes to its movement and starting look update this trail automatically.` : 'The source is no longer available.'),
-    note('Editing the trail group or its particles detaches it, preserving the particles. Delete the trail group to remove it.'),
+    ...design.rows, h('button', { type: 'button', onclick: apply }, 'Apply trail design'), message,
+    note('Editing the trail group or its particles detaches it, preserving the particles.'),
     h('button', { type: 'button', onclick: () => {
       delete node.liveTrail; commit(); renderInspector(); refresh();
       toast('Trail detached. Its particles are now ordinary editable objects.');
     } }, 'Detach trail'),
   ], { open: true });
+}
+
+/** Use a drawn path as a guide for editable animation keys. */
+function pathMotionSection(node) {
+  const paths = state.objects.filter((o) => o.shape === PATH && o.id !== node.id && o.path && o.path.nodes.length >= 2);
+  const choose = h('select', { 'aria-label': 'Animation guide path' }, paths.map((o) => h('option', { value: o.id }, o.name)));
+  const seconds = h('input', { type: 'number', min: 0.2, max: 6000, step: 0.1, value: 3, 'aria-label': 'Path movement duration' });
+  const steps = h('input', { type: 'number', min: 2, max: MAX_KEYS, step: 1, value: 8, 'aria-label': 'Path movement keys' });
+  const message = h('p', { class: 'note', 'aria-live': 'polite' });
+  const apply = () => {
+    if (selectedObject()?.id !== node.id) return;
+    const result = animateAlongPath(state.objects, node.id, choose.value, { seconds: seconds.value, steps: steps.value });
+    if (result.error) { message.textContent = result.error; return; }
+    if (node.keys.length && !confirm('Replace this object’s existing keys, including any colour, size or shape keys? Undo restores them.')) return;
+    stopPlaying(); state.objects = result.objects; state.time = 0;
+    commit(); renderInspector(); refresh(); toast('Path movement added as editable keys. Press Play to see it.');
+  };
+  return category('path-motion', 'Move along a path', [
+    note('Draw a path with Add › Sketch a path, then select the object you want to move. The path is a guide; its first point starts at this object’s position.'),
+    paths.length ? row('Guide', choose) : note('No other drawn path yet. Add or sketch a path first.'),
+    row('Duration', withUnit(seconds, 'seconds')), row('Detail', withUnit(steps, 'keys')),
+    h('button', { type: 'button', disabled: !paths.length, onclick: apply }, 'Apply path movement'), message,
+    note('The guide is sampled at its starting placement. This replaces existing keys; later edits to the guide do not change the movement. Hide the guide if you only want to see the moving object.'),
+  ]);
 }
 
 function motionSection(isShape) {
@@ -2077,12 +2135,12 @@ function renderInspector() {
     const [node] = nodes;
     const def = SHAPE_BY_ID[node.shape];
     parts = isGroup(node)
-      ? [headOf(node), node.liveTrail ? linkedTrailSection(node) : null, multiEditSection(nodes), placeSection(node), timeSection(node), keysSection(node), movesSection(node), arrangeSection(nodes), arraySection(nodes)]
+      ? [headOf(node), node.liveTrail ? linkedTrailSection(node) : null, multiEditSection(nodes), placeSection(node), timeSection(node), keysSection(node), movesSection(node), pathMotionSection(node), arrangeSection(nodes), arraySection(nodes)]
       // (one of the game's own effects has no look and no timing of the studio's: which one, where, and how big its box is)
       : node.preset ? [headOf(node), effectSection(), placeSection(node), arrangeSection(nodes), arraySection(nodes)]
       : [headOf(node), lookSection(node), def ? shapeSection(def) : node.shape === TEXT ? textSection(node) : null, node.shape === 'point' ? null : studioSection(),
         placeSection(node), timeSection(node), keysSection(node),
-        movesSection(node), trailSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
+        movesSection(node), pathMotionSection(node), trailSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
   }
   const top = panel.scrollTop;
   panel.replaceChildren(...parts.filter(Boolean));
@@ -3234,7 +3292,7 @@ function beginScene(name, scene, { named = false, link = '', quiet = false } = {
   const time = Date.now();
   Object.assign(current, {
     id: library.newId(), name: name ? library.nameFor(name) : library.nameFor('Scene', { numbered: true }), named: named && !!name,
-    created: time, updated: time, thumb: '', link, pictured: '', seen: null,
+    created: time, updated: time, thumb: '', link, folder: '', tags: [], pictured: '', seen: null,
   });
   state.objects = scene.objects;
   state.code = scene.code || sanitizeCode(null);
@@ -4487,6 +4545,11 @@ function bindUi() {
       return copy ? cleanName(library.read(copy).name) : null;
     },
     remove: deleteEntry,
+    organize: (id, folder, tags) => {
+      const result = library.organize(id, folder, tags);
+      if (!result.error && id === current.id) { current.folder = result.folder; current.tags = result.tags; }
+      return result;
+    },
     deleted: () => trash.list(),
     restoreDeleted: (entry) => {
       if (!library.hasRoom()) return 'My scenes is full. Delete a scene before restoring.';
