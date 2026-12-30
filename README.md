@@ -591,6 +591,13 @@ moving centre, including animated parent groups and repeats, and creates a group
 of ordinary timed particles. One Undo removes the new trail. Preview and export
 use the same particle system.
 
+Open **Trail presets** in the trail controls to save the current spacing, length,
+fade, colour and size under a name. Load a preset into the controls when making
+another trail or editing a linked trail, then press **Create trail** or **Apply
+trail design**. Inherited colour and size remain inherited from the new source.
+Presets are kept in this browser, separately from scenes and share links; deleting
+one does not change existing trails. Up to 50 presets can be saved.
+
 **Update when this object moves** is on by default: the trail updates when its
 source or parent animation and starting appearance change. It follows the centre,
 not random scatter, and uses the starting texture, colour and size rather than

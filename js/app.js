@@ -42,6 +42,7 @@ import { createLibrary, browserStores, cleanName, cleanThumb, cleanFolder, clean
 import { createScenes } from './library-ui.js';
 import { multiEdit, replaceAppearance } from './multi-edit.js';
 import { makeTrail, syncTrails, MAX_TRAIL_PARTICLES } from './trails.js';
+import { createTrailPresets } from './trail-presets.js';
 import { animateAlongPath } from './path-motion.js';
 import { sanitizeMarkers, MAX_MARKERS, MAX_MARKER_TIME } from './markers.js';
 import { createRevisions, compareRevisions } from './revisions.js';
@@ -122,6 +123,7 @@ const revisions = createRevisions(extraStore);
 let revisionWarning = false;
 const trash = createTrash(extraStore);
 const objectLibrary = createObjectLibrary(extraStore);
+const trailPresets = createTrailPresets(extraStore);
 /**
  * The scene that is open, as My scenes has it. id: its place there. name, and
  * named: somebody gave it that name (the studio's own are "Scene 3", or what an
@@ -1374,11 +1376,54 @@ function trailDesign(source, settings = {}) {
   ownColor.onchange = setEnabled; ownSize.onchange = setEnabled; setEnabled();
   return {
     values: () => ({ spacing: spacing.value, length: length.value, fade: fade.checked, color: ownColor.checked ? color.value : null, size: ownSize.checked ? size.value : null }),
+    setValues: (saved) => {
+      spacing.value = saved.spacing; length.value = saved.length; fade.checked = saved.fade;
+      ownColor.checked = saved.color !== null; color.value = saved.color || source.color || '#ffffff';
+      ownSize.checked = saved.size !== null; size.value = saved.size ?? source.size ?? 0.3;
+      setEnabled();
+    },
     rows: [row('Spacing', withUnit(spacing, 'seconds between particles')), row('Length', withUnit(length, 'seconds each particle stays')),
       row('Ending', h('label', { class: 'check' }, fade, ' Fade out')),
       row('Colour', inline(h('label', { class: 'check' }, ownColor, ' Custom'), color)),
       row('Size', inline(h('label', { class: 'check' }, ownSize, ' Custom'), size))],
   };
+}
+
+/** Save and load designs without changing the scene until Create or Apply is pressed. */
+function trailPresetControls(design) {
+  const choose = h('select', { 'aria-label': 'Saved trail preset' });
+  const name = h('input', { type: 'text', maxLength: 40, placeholder: 'Preset name', 'aria-label': 'New trail preset name' });
+  const message = h('p', { class: 'note', 'aria-live': 'polite' });
+  const load = h('button', { type: 'button', onclick: () => {
+    const preset = trailPresets.list().find((p) => p.id === choose.value);
+    if (!preset) { message.textContent = 'That preset is no longer available.'; update(); return; }
+    design.setValues(preset.design); message.textContent = `Loaded “${preset.name}”. Press Create trail or Apply trail design to use it.`;
+  } }, 'Load');
+  const remove = h('button', { type: 'button', class: 'danger', onclick: () => {
+    const preset = trailPresets.list().find((p) => p.id === choose.value);
+    if (!preset) { message.textContent = 'That preset is no longer available.'; update(); return; }
+    if (!confirm(`Delete trail preset “${preset.name}”? Existing trails are not changed.`)) return;
+    const result = trailPresets.remove(preset.id);
+    message.textContent = result.error || `Deleted “${preset.name}”.`; update();
+  } }, 'Delete');
+  const update = (selected = choose.value) => {
+    const presets = trailPresets.list();
+    choose.replaceChildren(h('option', { value: '' }, presets.length ? 'Choose a preset…' : 'No saved presets'), ...presets.map((p) => h('option', { value: p.id }, p.name)));
+    choose.value = presets.some((p) => p.id === selected) ? selected : '';
+    load.disabled = remove.disabled = !choose.value;
+  };
+  choose.onchange = () => { load.disabled = remove.disabled = !choose.value; };
+  const details = h('details', { class: 'trail-presets', ontoggle: () => { if (details.open) update(); } },
+    h('summary', {}, 'Trail presets'),
+    note('Saved in this browser. Loading fills the controls; it does not change a trail yet.'),
+    row('Saved', inline(choose, load, remove)),
+    row('Save as', inline(name, h('button', { type: 'button', onclick: () => {
+      const result = trailPresets.add(name.value, design.values());
+      if (result.error) { message.textContent = result.error; return; }
+      name.value = ''; update(result.entry.id); message.textContent = `Saved “${result.entry.name}”.`;
+    } }, 'Save preset'))), message);
+  update();
+  return details;
 }
 
 /** Create a trail as ordinary timed particles so preview and game export agree. */
@@ -1395,7 +1440,7 @@ function trailSection(node) {
   };
   return category('trail', 'Particle trail', [
     note('Leave particles behind the moving centre of this object. Add keys or a ready-made move first.'),
-    ...design.rows, row('Link', h('label', { class: 'check' }, linked, ' Update when this object moves')),
+    trailPresetControls(design), ...design.rows, row('Link', h('label', { class: 'check' }, linked, ' Update when this object moves')),
     h('button', { type: 'button', onclick: make }, 'Create trail'), message,
     note(`Creates up to ${MAX_TRAIL_PARTICLES} particles in a new group. Unchecked colour and size follow the source. The trail follows the centre, not random scatter. Editing a linked trail itself detaches it as a snapshot.`),
   ]);
@@ -1420,7 +1465,7 @@ function linkedTrailSection(node) {
   };
   return category('linked-trail', 'Linked particle trail', [
     note(source ? `Following ${source.name}. Changes to its movement and starting look update this trail automatically.` : 'The source is no longer available.'),
-    ...design.rows, h('button', { type: 'button', onclick: apply }, 'Apply trail design'), message,
+    trailPresetControls(design), ...design.rows, h('button', { type: 'button', onclick: apply }, 'Apply trail design'), message,
     note('Editing the trail group or its particles detaches it, preserving the particles.'),
     h('button', { type: 'button', onclick: () => {
       delete node.liveTrail; commit(); renderInspector(); refresh();

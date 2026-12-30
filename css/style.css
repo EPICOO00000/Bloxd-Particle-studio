@@ -812,3 +812,8 @@ dialog::backdrop { background: #000a; }
 .marker-entry input[type="text"] { flex: 1 1 160px; min-width: 0; }
 .marker-entry input[type="number"] { width: 85px; }
 .marker-entry .note { flex-basis: 100%; }
+
+/* Reusable trail designs */
+.trail-presets { margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.trail-presets summary { cursor: pointer; font-weight: 600; }
+.trail-presets input, .trail-presets select { flex: 1 1 120px; min-width: 0; max-width: 100%; }
