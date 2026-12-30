@@ -25,6 +25,7 @@ export function createScenes(hooks) {
   const dialog = $('#scenes-dialog');
   const grid = $('#scenes-grid');
   const status = $('#scenes-status');
+  const deleted = $('#scenes-deleted');
   let said = null; // what the window says about the last thing done: { text, kind, undo }
   let opening = false; // the window is on its way up: what is said now is for it
 
@@ -102,6 +103,14 @@ export function createScenes(hooks) {
       }, h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), 'New scene'),
       ...hooks.list().map((entry) => card(entry, entry.id === open)));
     grid.scrollTop = at;
+    const backups = hooks.deleted ? hooks.deleted() : [];
+    deleted.replaceChildren(...(backups.length ? backups.map((entry) => h('div', { class: 'revision-row' },
+      h('span', {}, `${entry.raw.name || 'Scene'} · ${new Date(entry.time).toLocaleString()}`),
+      h('button', { type: 'button', onclick: () => {
+        const error = hooks.restoreDeleted(entry);
+        said = error ? { text: error, kind: 'warn' } : { text: `Restored "${entry.raw.name || 'Scene'}" to My scenes.` };
+        render();
+      } }, 'Restore'))) : [h('p', { class: 'note' }, 'No deleted scenes kept here.')]));
     report();
   }
 
