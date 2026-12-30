@@ -94,6 +94,8 @@ function packObjects(objects) {
         if (place.has(value)) out.parent = place.get(value);
       } else if (name === 'keys') {
         if (value.length) out.keys = value.map((key) => packKey(key, o));
+      } else if (name === 'liveTrail') {
+        if (value && place.has(value.source)) out.liveTrail = { ...value, source: place.get(value.source) };
       } else if (!(name in table) || !same(value, table[name])) out[name] = value;
     }
     return out;
@@ -197,6 +199,9 @@ export function unpackObjects(list) {
     // (spread, not Object.assign: a link is not to be trusted, and a field called __proto__ stays a field)
     const o = { ...clone(group ? GROUP_V1 : OBJECT_V1), ...raw, id: ids[i] };
     o.parent = Number.isInteger(raw.parent) && raw.parent >= 0 && raw.parent < rows.length && raw.parent !== i ? ids[raw.parent] : null;
+    if (isObject(raw.liveTrail) && Number.isInteger(raw.liveTrail.source) && raw.liveTrail.source >= 0 && raw.liveTrail.source < rows.length && raw.liveTrail.source !== i) {
+      o.liveTrail = { ...raw.liveTrail, source: ids[raw.liveTrail.source] };
+    } else delete o.liveTrail;
     o.keys = (Array.isArray(raw.keys) ? raw.keys : []).filter(isObject).map((key) => {
       const out = { pos: o.pos, rot: o.rot, scale: o.scale, ease: KEY_V1.ease, ...key };
       if ('color' in key && !('color2' in key)) out.color2 = KEY_V1.color2;
@@ -253,7 +258,7 @@ export function unpackScene(packed) {
  */
 export function sceneText(data) {
   const place = new Map(data.objects.map((o, i) => [o.id, i]));
-  const objects = data.objects.map((o) => ({ ...o, id: null, parent: o.parent === null ? null : place.get(o.parent) }));
+  const objects = data.objects.map((o) => ({ ...o, id: null, parent: o.parent === null ? null : place.get(o.parent), ...(o.liveTrail ? { liveTrail: { ...o.liveTrail, source: place.get(o.liveTrail.source) } } : {}) }));
   let code = null;
   if (data.code) {
     const at = new Map(data.code.graph.nodes.map((n, i) => [n.id, i]));

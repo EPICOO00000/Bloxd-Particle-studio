@@ -41,7 +41,7 @@ import { sceneText, shareData, SHARE_ERRORS } from './share.js';
 import { createLibrary, browserStores, cleanName, cleanThumb, fileNameOf, nameOfFile, markOf, MAX_SCENES } from './library.js';
 import { createScenes } from './library-ui.js';
 import { multiEdit, replaceAppearance } from './multi-edit.js';
-import { makeTrail, MAX_TRAIL_PARTICLES } from './trails.js';
+import { makeTrail, syncTrails, MAX_TRAIL_PARTICLES } from './trails.js';
 import { createRevisions, compareRevisions } from './revisions.js';
 import { createTrash } from './trash.js';
 import { captureObjects, insertObjects, createObjectLibrary } from './object-library.js';
@@ -316,8 +316,19 @@ function pruneSelection() {
   if (!isGroup(selectedObject())) state.pivot = false;
 }
 
+/** Bring linked trail particles up to date before drawing, saving or exporting. */
+function syncLiveTrails() {
+  const result = syncTrails(state.objects);
+  state.objects = result.objects;
+  if (result.notices.length && !trial) {
+    $('#trail-warning-text').textContent = result.notices.join(' ');
+    $('#trail-warning').hidden = false;
+  }
+}
+
 /** Call after a finished change: remembers it for undo and saves. */
 function commit() {
+  syncLiveTrails();
   pruneSelection();
   const now = snapshot();
   if (history[history.length - 1] !== now) {
@@ -338,6 +349,7 @@ function restore(json) {
   // (which groups are open in the lists is not a step for Undo: they stay as they are now)
   const open = new Map(state.objects.filter(isGroup).map((g) => [g.id, g.open]));
   state.objects = sanitizeScene({ objects: JSON.parse(json) }).objects;
+  syncLiveTrails();
   for (const g of state.objects) if (isGroup(g) && open.has(g.id)) g.open = open.get(g.id);
   history[history.length - 1] = snapshot(); // the step on top is exactly what is shown now
   pruneSelection();
@@ -419,6 +431,7 @@ function costOf(node, tr = tree()) {
 let statsTimer = 0;
 
 function refresh() {
+  syncLiveTrails();
   renderTimeline();
   if (!viewport) return;
   const tr = tree();
@@ -722,8 +735,9 @@ function ungroupSelected() {
   const group = selectedObject();
   if (!isGroup(group)) return;
   const lost = group.keys.length || group.repeat > 1;
+  const linked = !!group.liveTrail;
   const made = ungroup(state.objects, group.id);
-  take(made, { ids: made.ids, say: lost ? 'Group taken apart. What the group itself did (its keys, its repeats) is gone: Undo brings it back.' : '' });
+  take(made, { ids: made.ids, say: linked ? 'Trail detached and taken apart. Its particles are now independent; Undo restores the link.' : lost ? 'Group taken apart. What the group itself did (its keys, its repeats) is gone: Undo brings it back.' : '' });
 }
 
 /** Move what is selected into a group, or out of all groups (null). */
@@ -1343,11 +1357,12 @@ function trailSection(node) {
   const spacing = selectOnEntry(h('input', { type: 'number', min: 0.05, max: 10, step: 0.05, value: 0.25, 'aria-label': 'Trail spacing in seconds' }));
   const length = selectOnEntry(h('input', { type: 'number', min: 0.1, max: 30, step: 0.1, value: 1, 'aria-label': 'Trail length in seconds' }));
   const fade = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Fade trail particles' });
+  const linked = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Keep trail linked to this object' });
   const message = h('p', { class: 'note', 'aria-live': 'polite' });
   const make = () => {
     const source = selectedObject();
     if (!source || source.id !== node.id) return;
-    const made = makeTrail(state.objects, source.id, { spacing: spacing.value, length: length.value, fade: fade.checked });
+    const made = makeTrail(state.objects, source.id, { spacing: spacing.value, length: length.value, fade: fade.checked, linked: linked.checked });
     if (made.error) { message.textContent = made.error; return; }
     take(made, { ids: [made.id], say: `Trail made with ${plural(made.count, 'particle')}. Undo removes it.` });
   };
@@ -1356,9 +1371,22 @@ function trailSection(node) {
     row('Spacing', withUnit(spacing, 'seconds between particles')),
     row('Length', withUnit(length, 'seconds each particle stays')),
     row('Ending', h('label', { class: 'check' }, fade, ' Fade out')),
+    row('Link', h('label', { class: 'check' }, linked, ' Update when this object moves')),
     h('button', { type: 'button', onclick: make }, 'Create trail'), message,
-    note(`Creates up to ${MAX_TRAIL_PARTICLES} editable particles in a new group, using the starting texture, colour and size. It follows the centre, not random scatter. The trail is a snapshot: delete it and create it again after changing the motion.`),
+    note(`Creates up to ${MAX_TRAIL_PARTICLES} particles in a new group, using the starting texture, colour and size. It follows the centre, not random scatter. A linked trail updates when the source changes; editing the trail itself detaches it as an ordinary snapshot.`),
   ]);
+}
+
+function linkedTrailSection(node) {
+  const source = nodeOf(node.liveTrail.source);
+  return category('linked-trail', 'Linked particle trail', [
+    note(source ? `Following ${source.name}. Changes to its movement and starting look update this trail automatically.` : 'The source is no longer available.'),
+    note('Editing the trail group or its particles detaches it, preserving the particles. Delete the trail group to remove it.'),
+    h('button', { type: 'button', onclick: () => {
+      delete node.liveTrail; commit(); renderInspector(); refresh();
+      toast('Trail detached. Its particles are now ordinary editable objects.');
+    } }, 'Detach trail'),
+  ], { open: true });
 }
 
 function motionSection(isShape) {
@@ -2049,7 +2077,7 @@ function renderInspector() {
     const [node] = nodes;
     const def = SHAPE_BY_ID[node.shape];
     parts = isGroup(node)
-      ? [headOf(node), multiEditSection(nodes), placeSection(node), timeSection(node), keysSection(node), movesSection(node), arrangeSection(nodes), arraySection(nodes)]
+      ? [headOf(node), node.liveTrail ? linkedTrailSection(node) : null, multiEditSection(nodes), placeSection(node), timeSection(node), keysSection(node), movesSection(node), arrangeSection(nodes), arraySection(nodes)]
       // (one of the game's own effects has no look and no timing of the studio's: which one, where, and how big its box is)
       : node.preset ? [headOf(node), effectSection(), placeSection(node), arrangeSection(nodes), arraySection(nodes)]
       : [headOf(node), lookSection(node), def ? shapeSection(def) : node.shape === TEXT ? textSection(node) : null, node.shape === 'point' ? null : studioSection(),
@@ -3169,6 +3197,8 @@ function settle() {
   if (codeWindow) codeWindow.close();
   if ($('#export-dialog').open) $('#export-dialog').close();
   if (share) share.hide();
+  $('#trail-warning').hidden = true;
+  syncLiveTrails();
   if (closeSketchInView) closeSketchInView();
   state.selection = [];
   state.playing = false;
@@ -4243,7 +4273,7 @@ function pointerIs(finger) {
 }
 
 /** What the list in the About window is about. A new one puts the dot on the "?" until the window was opened. */
-const NEWS = 'particle-trails-update';
+const NEWS = 'live-linked-trails-update';
 
 /** The "?" at the end of the top bar: what is new, where to report a problem, and which version this is. */
 function bindAbout() {
@@ -4403,6 +4433,7 @@ function bindUi() {
   $('#add-draw').onclick = drawShape;
   $('#add-library').onclick = openObjectLibrary;
   $('#add-sketch').onclick = openSketch;
+  $('#trail-warning-close').onclick = () => { $('#trail-warning').hidden = true; };
   $('#add-text').onclick = writeText;
   $('#add-effect').onclick = addEffect;
   $('#pick-cancel').onclick = endPick;

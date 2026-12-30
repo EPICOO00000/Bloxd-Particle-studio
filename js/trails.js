@@ -2,6 +2,7 @@
 // The samples are ordinary particles: nothing special is required in the game.
 import { createGroup, createObject, isGroup, sceneTree, MAX_PLAYS } from './scene.js';
 import { MAX_OBJECTS, uniqueName } from './edits.js';
+import { markOf } from './library.js';
 import { LIFE_PER_SECOND, MAX_START, staySeconds, planOf, piecesAt, applyMatrix } from './motion.js';
 
 export const MAX_TRAIL_PARTICLES = 120;
@@ -14,12 +15,13 @@ const valid = (value, min, max) => value !== '' && Number.isFinite(Number(value)
  * animated parents and repeats. Scatter is random, so this follows the centre,
  * not an individual randomly scattered particle. No input object is mutated.
  */
-export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true } = {}) {
+export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true, linked = false, includeHidden = false } = {}) {
   if (!Array.isArray(objects)) return { error: 'The scene could not be read.' };
   const tree = sceneTree(objects);
   const source = tree.byId.get(id);
   if (!source || isGroup(source) || source.preset) return { error: 'Select one particle or shape, not a group or game effect.' };
-  if (tree.isHidden(source)) return { error: 'Show this object and its groups before making a trail.' };
+  if (!includeHidden && tree.isHidden(source)) return { error: 'Show this object and its groups before making a trail.' };
+  if (tree.chainOf(source).some((g) => g.liveTrail)) return { error: 'Detach this linked trail before using one of its particles as a source.' };
   if (!valid(spacing, 0.05, 10)) return { error: 'Spacing must be between 0.05 and 10 seconds.' };
   if (!valid(length, 0.1, 30)) return { error: 'Trail length must be between 0.1 and 30 seconds.' };
   spacing = Number(spacing); length = Number(length);
@@ -55,5 +57,71 @@ export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true
     texture: source.texture, color: source.color, color2: source.color2, blend: source.blend,
     size: source.size, size2: source.size2, life: length * LIFE_PER_SECOND, fade: !!fade,
   }));
-  return { objects: [...objects, group, ...dots], id: group.id, count: dots.length };
+  const result = [...objects, group, ...dots];
+  if (linked) group.liveTrail = { source: id, spacing, length, fade: !!fade, signature: trailSignature(group, result) };
+  return { objects: result, id: group.id, count: dots.length };
+}
+
+// A signature of the managed group and its contents, but not their IDs, names
+// of the group, fold state or visibility. It survives file and share remapping.
+const canonical = (v) => {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (!v || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.keys(v).sort().filter((k) => k !== 'id' && k !== 'parent' && k !== 'liveTrail' && k !== 'open').map((k) => [k, canonical(v[k])]));
+};
+export function trailSignature(group, objects) {
+  const tr = sceneTree(objects);
+  const members = tr.insideOf(group);
+  return markOf(JSON.stringify([!!group.parent, group.pos, group.rot, group.scale, group.start, group.repeat, group.every, group.keys, group.spin, members.map(canonical)]));
+}
+
+// Cache avoids rebuilding every time the viewport is redrawn or play advances.
+const cache = new Map();
+/** Refresh linked trails after edits. Editing a managed trail, deleting its
+ * source, or exceeding a limit safely detaches it as an ordinary snapshot. */
+export function syncTrails(objects) {
+  let result = objects;
+  const notices = [];
+  for (const original of objects.filter((o) => o && o.liveTrail)) {
+    const group = result.find((o) => o.id === original.id);
+    if (!group || !group.liveTrail) continue;
+    const t = group.liveTrail;
+    const tree = sceneTree(result);
+    const members = tree.insideOf(group);
+    const signature = trailSignature(group, result);
+    const source = tree.byId.get(t.source);
+    let reason = '';
+    if (signature !== t.signature) reason = 'its particles or placement were edited';
+    else if (!source || isGroup(source) || source.preset || source.id === group.id || tree.chainOf(source).some((p) => p.id === group.id || p.liveTrail)) reason = 'its source is no longer available';
+    if (reason) {
+      const detached = { ...group }; delete detached.liveTrail;
+      result = result.map((o) => o === group ? detached : o);
+      cache.delete(group.id);
+      notices.push(`"${group.name}" was detached because ${reason}. Its particles are kept.`);
+      continue;
+    }
+    const sourceKey = JSON.stringify([t.source, t.spacing, t.length, t.fade, source, ...tree.chainOf(source)]);
+    const previous = cache.get(group.id);
+    if (previous && previous.sourceKey === sourceKey && previous.signature === signature) continue;
+    const memberIds = new Set(members.map((o) => o.id));
+    const base = result.filter((o) => o.id !== group.id && !memberIds.has(o.id));
+    const made = makeTrail(base, source.id, { spacing: t.spacing, length: t.length, fade: t.fade, includeHidden: true });
+    if (made.error) {
+      const detached = { ...group }; delete detached.liveTrail;
+      result = result.map((o) => o === group ? detached : o);
+      cache.delete(group.id);
+      notices.push(`"${group.name}" was detached: ${made.error} Its previous particles are kept.`);
+      continue;
+    }
+    const generated = made.objects.slice(base.length + 1).map((o, i) => ({ ...o, id: members[i]?.id || o.id, parent: group.id }));
+    const next = result.filter((o) => !memberIds.has(o.id));
+    const at = next.findIndex((o) => o.id === group.id);
+    next.splice(at + 1, 0, ...generated);
+    const nextSignature = trailSignature(group, next);
+    group.liveTrail = { ...t, signature: nextSignature };
+    result = next;
+    if (cache.size > 1000) cache.clear();
+    cache.set(group.id, { sourceKey, signature: nextSignature });
+  }
+  return { objects: result, notices };
 }

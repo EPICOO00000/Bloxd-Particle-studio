@@ -299,6 +299,8 @@ body.touch #several { display: inline-block; }
   padding: 7px 12px; pointer-events: none; text-align: center;
 }
 .toast.warn { border-left-color: #ff6b6b; }
+.trail-warning { position: absolute; z-index: 10; left: 12px; right: 12px; top: 58px; max-width: 720px; margin: 0 auto; padding: 8px 12px; background: #0d111cf2; border: 1px solid var(--line); border-left: 3px solid #ff6b6b; border-radius: 6px; }
+.trail-warning button { margin-left: 8px; }
 .fatal { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--bg); }
 
 /* ---------- shape library ---------- */

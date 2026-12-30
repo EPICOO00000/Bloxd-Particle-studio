@@ -14,7 +14,9 @@ export function captureObjects(objects, ids) {
   if (!tops.length) return { error: 'Select an object or group first.' };
   if (tops.some((n) => tree.parentOf(n))) return { error: 'Select the outer group first, so its placement and animation are kept.' };
   const selected = new Set(tops.flatMap((n) => [n, ...tree.insideOf(n)]).map((n) => n.id));
-  return { objects: copy(objects.filter((n) => selected.has(n.id))), ids: tops.map((n) => n.id) };
+  const captured = copy(objects.filter((n) => selected.has(n.id)));
+  for (const n of captured) if (n.liveTrail && !selected.has(n.liveTrail.source)) delete n.liveTrail;
+  return { objects: captured, ids: tops.map((n) => n.id) };
 }
 
 export function insertObjects(objects, raw) {
@@ -28,7 +30,14 @@ export function insertObjects(objects, raw) {
     let id; do { id = newId(); } while (used.has(id));
     used.add(id); fresh.set(n.id, id);
   }
-  const inserted = saved.map((n) => ({ ...copy(n), id: fresh.get(n.id), parent: fresh.get(n.parent) || null }));
+  const inserted = saved.map((n) => {
+    const item = { ...copy(n), id: fresh.get(n.id), parent: fresh.get(n.parent) || null };
+    if (item.liveTrail) {
+      if (fresh.has(item.liveTrail.source)) item.liveTrail.source = fresh.get(item.liveTrail.source);
+      else delete item.liveTrail;
+    }
+    return item;
+  });
   const ids = inserted.filter((n) => !n.parent).map((n) => n.id);
   if (!ids.length) return { error: 'That saved item has no outer object.' };
   return { objects: [...objects, ...inserted], ids };

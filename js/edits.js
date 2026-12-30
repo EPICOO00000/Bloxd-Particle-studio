@@ -224,7 +224,14 @@ function copyNodes(objects, ids) {
   const copies = [];
   for (const set of sets) {
     const fresh = new Map(set.map((n) => [n.id, newId()]));
-    const made = set.map((n) => ({ ...clone(n), id: fresh.get(n.id), parent: fresh.get(n.parent) || n.parent }));
+    const made = set.map((n) => {
+      const item = { ...clone(n), id: fresh.get(n.id), parent: fresh.get(n.parent) || n.parent };
+      if (item.liveTrail) {
+        if (fresh.has(item.liveTrail.source)) item.liveTrail.source = fresh.get(item.liveTrail.source);
+        else delete item.liveTrail; // an independent copy, never linked to the old source
+      }
+      return item;
+    });
     made[0].name = uniqueName(out, made[0].name);
     const last = Math.max(...set.map((n) => out.indexOf(n)));
     out = [...out.slice(0, last + 1), ...made, ...out.slice(last + 1)];
