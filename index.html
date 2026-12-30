@@ -6,7 +6,7 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=6ec40cc9">
+<link rel="stylesheet" href="css/style.css?v=68a3ab74">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
   The card that Discord and other chats show for a link to the page: a title, a line of words and a picture.
@@ -32,7 +32,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=2f8e5698",
+  "./js/app.js": "./js/app.js?v=4ab59d06",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -42,6 +42,7 @@
   "./js/forms.js": "./js/forms.js?v=7c6e71da",
   "./js/library-ui.js": "./js/library-ui.js?v=96400caf",
   "./js/library.js": "./js/library.js?v=fabd12d2",
+  "./js/markers.js": "./js/markers.js?v=cc77d940",
   "./js/morph.js": "./js/morph.js?v=d764243e",
   "./js/motion.js": "./js/motion.js?v=ac0014b8",
   "./js/moves.js": "./js/moves.js?v=65b3b429",
@@ -110,9 +111,9 @@
   "./js/shapes-words.js": "./js/shapes-words.js?v=e5ff2087",
   "./js/shapes.js": "./js/shapes.js?v=6052a056",
   "./js/share-ui.js": "./js/share-ui.js?v=71d552d1",
-  "./js/share.js": "./js/share.js?v=4fc1c38a",
+  "./js/share.js": "./js/share.js?v=848e9814",
   "./js/sketch.js": "./js/sketch.js?v=da85467c",
-  "./js/timeline.js": "./js/timeline.js?v=55ce0ec2",
+  "./js/timeline.js": "./js/timeline.js?v=8f7c4ae4",
   "./js/trails.js": "./js/trails.js?v=9347f9fb",
   "./js/trash.js": "./js/trash.js?v=c0980591",
   "./js/ui.js": "./js/ui.js?v=c34b0556",
@@ -130,7 +131,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = '7d3da472a185';
+  var mine = '69a59a4157b5';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -267,6 +268,7 @@
     </label>
     <label class="check" title="Play again and again"><input type="checkbox" id="tl-loop"> Loop</label>
     <span class="sep"></span>
+    <button id="tl-markers" title="Add and edit labelled timeline markers">Markers</button>
     <button id="tl-key" title="The selected object should be somewhere else at this time (K)">+ Add key</button>
     <label class="tl-ease" title="How the object travels to this key">Gets there
       <select id="tl-ease" aria-label="How the object travels to the key"></select>
@@ -286,6 +288,13 @@
     </div>
   </div>
 </section>
+
+<dialog id="markers-dialog" aria-labelledby="markers-title">
+  <form method="dialog" class="dialog-head"><h2 id="markers-title">Timeline markers</h2><button class="close" aria-label="Close">Close</button></form>
+  <div class="dialog-body"><p class="note">Markers are notes for this scene. They do not change playback or game code. Go to a marker to set the playhead.</p>
+    <button id="marker-add" type="button">+ Marker at current time</button><div id="markers-list" class="markers-list"></div>
+  </div>
+</dialog>
 
 <dialog id="code-dialog" aria-label="Code">
   <header class="code-bar">
@@ -394,6 +403,8 @@
   <div class="dialog-body about-body">
     <h3>What is new</h3>
     <ul class="steps" id="about-news">
+      <li><b>Timeline markers.</b> Add labelled notes at important times, edit them and jump to them from the timeline.</li>
+      <li><b>Edit motion paths.</b> Open a guide from Move along a path, adjust its corners and update the object&rsquo;s animation.</li>
       <li><b>Trail designer.</b> Choose a trail colour and particle size independently, and update the design of linked trails.</li>
       <li><b>Move along a path.</b> Sketch a path, then use it as a guide to generate editable animation keys for an object.</li>
       <li><b>Organise My scenes.</b> Add a folder and tags to scenes, then search or filter your collection.</li>

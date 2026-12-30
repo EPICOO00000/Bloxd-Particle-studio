@@ -25,3 +25,15 @@ test('invalid inputs do not change a scene', () => {
  assert.equal(JSON.stringify(objects),original);
  assert.ok(animateAlongPath([createGroup({id:'g',scale:[0,1,1]}),point({parent:'g'}),path()],'source','guide',{}).error);
 });
+
+test('editing a guide and reapplying regenerates movement without mutating earlier keys', () => {
+ const original=[point(),path()];
+ const first=animateAlongPath(original,'source','guide',{seconds:2,steps:4});
+ const prior=JSON.stringify(first.objects[0].keys);
+ const edited=first.objects.map(o=>o.id==='guide' ? {...o,path:{...o.path,nodes:[[0,0,0],[0,4,0]]}} : o);
+ const updated=animateAlongPath(edited,'source','guide',{seconds:2,steps:4});
+ assert.equal(updated.error,undefined);
+ assert.deepEqual(updated.objects[0].keys.at(-1).pos,[2,5,0]);
+ assert.deepEqual(first.objects[0].keys.at(-1).pos,[6,1,0]);
+ assert.equal(JSON.stringify(first.objects[0].keys),prior);
+});
