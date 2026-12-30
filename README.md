@@ -425,6 +425,53 @@ In the game, what is in a group that moves is made together, so that it stays
 in step. Things that should fly as one belong in one group, with the keys on
 the group. ("Good to know" below says how far that goes.)
 
+### Change several looks together
+
+Select several objects, or select one group. In **Settings › Change together**,
+choose a texture, colour, size, appearance time or lifetime and press its **Apply** button. It changes
+particle objects inside selected groups too, once each; the game’s own effects
+are left alone. One Undo restores the previous look. This changes the starting
+look: colour and size keys and rainbow settings still take effect.
+
+### Performance
+
+With nothing selected, open **Settings › Performance** and press **Calculate**.
+The panel counts particles and game effects, shows the number of code parts for
+the current export, and lists the five largest visible particle objects. It
+includes repeats and animation. The 600-particle caution is a guide, not a
+promise about the game; calculate again after changing the scene. Standalone code
+estimates include each object’s parent groups and shared helper code, so they do
+not add up to the total export. Reduce shape detail, repeats, keys or colour bands
+to reduce code.
+
+### Find and replace, history and reusable objects
+
+With nothing selected, **Settings › Find and replace** changes an exact starting
+colour or texture across the scene, including hidden objects. Animation keys and
+game effects are not changed. Undo reverses the operation.
+
+**Settings › Scene history** keeps up to eight earlier saved states per scene in
+this browser. It compares object counts, names, changed fields and scene settings
+against the current state; restore replaces the current scene. Recently deleted
+scenes can be recovered from **My scenes**. These are bounded browser storage,
+not a backup: clearing site data, storage limits or using another device can lose
+them. Save scene files separately for important work.
+
+Select a top-level object or group and use **Save to library** in Settings. Give
+it a name and folder; **Object library** offers search, previews and independent
+copies for other scenes. A nested item must be saved with its outer group to
+preserve the group's placement and animation. The library stays in this browser.
+
+### Sketch a path
+
+Use **Add › Sketch a path** to draw with a mouse or finger directly over the
+3D view. The sketch is placed on a fixed upright plane through the code block;
+turn the camera toward that plane before drawing. Choose snapping, symmetry,
+smoothing or a closed path, and erase nearby points if needed. A new stroke
+replaces the previous one. Add the result as a normal particle path; select it
+and use Shape Studio to refine or move it. **Use sketch pad** opens a separate
+2D drawing surface as an alternative.
+
 ### Mirror copies
 
 Under "Group and mirror", **Mirror copy** makes a twin on the other side: X for

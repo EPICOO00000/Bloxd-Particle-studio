@@ -766,6 +766,18 @@ export function createViewport(canvas, images, names, callbacks) {
       calls: renderer.info.render.calls, size: [canvas.width, canvas.height], blocks: blocks.children.length,
       camera: camera.position.toArray().map((v) => Math.round(v * 100) / 100),
     }),
+    /** Intersect a screen position with the upright Bloxd XY plane at z.
+     * Returns null when the ray points away from (or nearly along) the plane. */
+    pointOnSketchPlane(clientX, clientY, z = 0.5) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, 1 - (clientY - rect.top) / rect.height * 2), camera);
+      if (Math.abs(ray.ray.direction.z) < 0.01) return null;
+      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), z), new THREE.Vector3());
+      if (!hit || hit.distanceTo(ray.ray.origin) > 1000) return null;
+      return toBloxd(hit.toArray());
+    },
     screenPoint(pos) {
       const v = new THREE.Vector3(...toView(pos)).project(camera);
       const rect = canvas.getBoundingClientRect();
