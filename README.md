@@ -588,15 +588,23 @@ Select a particle or shape, add keys or a ready-made move, then open **Settings 
 Particle trail**. Choose the spacing in seconds between emitted particles, how
 long each particle stays, and whether it fades out. **Create trail** samples the
 moving centre, including animated parent groups and repeats, and creates a group
-of ordinary timed particles. Change or delete those particles like other objects;
-one Undo removes the new trail. Preview and export use the same particle system.
+of ordinary timed particles. One Undo removes the new trail. Preview and export
+use the same particle system.
 
-The trail takes the source's starting texture, colour and size; it follows the
-centre rather than random scatter, and does not follow later colour or size keys.
-It is a snapshot of the motion at creation time, not a live link: after editing
-the source motion, delete the old trail and create it again. A trail can have at
-most 120 particles and must fit within the scene's 500-object limit. More trail
-particles also make the export larger and may affect game performance.
+**Update when this object moves** is on by default: the trail updates when its
+source or parent animation and starting appearance change. It follows the centre,
+not random scatter, and uses the starting texture, colour and size rather than
+animated look keys. Clear the checkbox to make an independent snapshot instead.
+Existing snapshot trails remain unchanged. Select a linked trail group and press
+**Detach trail** to edit it independently; editing the group or its particles
+also detaches it automatically. If the source is deleted or the new motion
+exceeds a limit, the trail detaches with a warning and keeps its previous
+particles; Undo can restore the link. Hiding the source does not hide the trail.
+
+Links survive scene saves and share links. Saving or copying a trail without its
+source gives you a snapshot, not a link to an unrelated object. A trail can have
+at most 120 particles and must fit within the scene's 500-object limit. More
+trail particles also make the export larger and may affect game performance.
 
 ### Colour and size at a key
 

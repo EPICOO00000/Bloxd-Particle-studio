@@ -197,6 +197,15 @@ function sanitizeGroup(o) {
   out.keys = sanitizeKeys(o.keys, out);
   Object.assign(out, sanitizeFamily(o));
   out.open = o.open !== false;
+  // Linked trail data is optional. An invalid link is discarded, leaving its
+  // already saved particles intact as an ordinary group.
+  const t = o.liveTrail;
+  if (t && typeof t === 'object' && !Array.isArray(t) && typeof t.source === 'string' && t.source.length > 0 && t.source.length <= 100
+      && Number.isFinite(t.spacing) && t.spacing >= 0.05 && t.spacing <= 10
+      && Number.isFinite(t.length) && t.length >= 0.1 && t.length <= 30 && typeof t.fade === 'boolean'
+      && typeof t.signature === 'string' && /^[a-z0-9]{1,32}$/.test(t.signature)) {
+    out.liveTrail = { source: t.source, spacing: t.spacing, length: t.length, fade: t.fade, signature: t.signature };
+  }
   return out;
 }
 
