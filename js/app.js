@@ -4219,7 +4219,7 @@ function pointerIs(finger) {
 }
 
 /** What the list in the About window is about. A new one puts the dot on the "?" until the window was opened. */
-const NEWS = '2026-12';
+const NEWS = 'creative-tools-update';
 
 /** The "?" at the end of the top bar: what is new, where to report a problem, and which version this is. */
 function bindAbout() {

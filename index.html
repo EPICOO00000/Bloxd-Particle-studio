@@ -32,7 +32,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=815ef0a2",
+  "./js/app.js": "./js/app.js?v=fee88062",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -128,7 +128,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = 'f869e7687bab';
+  var mine = '9e976be52868';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -391,6 +391,11 @@
   <div class="dialog-body about-body">
     <h3>What is new</h3>
     <ul class="steps" id="about-news">
+      <li><b>Draw in the view.</b> Use &ldquo;+ Sketch a path&rdquo; in Add to draw with a mouse or finger on an upright plane. Snap, mirror, smooth, close or erase your line, then add it as particles.</li>
+      <li><b>Scene history and recovery.</b> With nothing selected, open Settings &rsaquo; Scene history to compare and restore earlier versions. Recently deleted scenes can be restored in My scenes. These are kept in this browser, so save important scenes as files too.</li>
+      <li><b>Change several at once.</b> Select several objects or a group to change their texture, colour, size or timing together. With nothing selected, Settings &rsaquo; Find and replace changes starting colours or textures across the scene.</li>
+      <li><b>Your object library.</b> Save selected objects or groups to your library, organise them in folders and add independent copies to other scenes from &ldquo;+ My object library&rdquo; in Add.</li>
+      <li><b>Performance before export.</b> With nothing selected, open Settings &rsaquo; Performance and press Calculate to see the largest particle objects and estimated code costs, with tips for reducing them.</li>
       <li><b>Two more particle textures.</b> Snowflake and pixel_puff_6 are in Settings &rsaquo; Look. The pictures marked ~ are stand-ins; the game shows its own.</li>
       <li><b>Write your own text.</b> &ldquo;+ Write your own text&rdquo; in Add turns any word, name or sentence into particles: in a line, in outline letters, on an arch, on a wave, round a circle, downwards or around a ring.</li>
       <li><b>A tidier shape library.</b> Seven groups lead to the 32 tabs. A star in the corner of a shape keeps it in <b>Mine &rsaquo; Favourites</b>, and what you add is listed under <b>Used lately</b>. Rest the mouse on a shape for a big picture: a shape in 3D turns in it.</li>
