@@ -43,6 +43,7 @@ import { createScenes } from './library-ui.js';
 import { multiEdit, replaceAppearance } from './multi-edit.js';
 import { makeTrail, syncTrails, MAX_TRAIL_PARTICLES } from './trails.js';
 import { animateAlongPath } from './path-motion.js';
+import { sanitizeMarkers, MAX_MARKERS, MAX_MARKER_TIME } from './markers.js';
 import { createRevisions, compareRevisions } from './revisions.js';
 import { createTrash } from './trash.js';
 import { captureObjects, insertObjects, createObjectLibrary } from './object-library.js';
@@ -69,6 +70,7 @@ const SIDES = [['Left and right', 'X'], ['Up and down', 'Y'], ['Front and back',
 // ------------------------------------------------------------------ state
 
 const state = {
+  markers: [], // labelled timeline annotations
   objects: [], // objects and groups; what is in a group names it as its `parent`
   selection: [], // ids; the settings on the right show the last one
   mode: 'translate',
@@ -108,6 +110,7 @@ Object.defineProperty(state, 'selected', {
 let viewport = null;
 let closeSketchInView = null;
 let timeline = null;
+let pathEdit = null; // temporary round-trip from a moving object to its guide
 let codeWindow = null;
 let share = null; // the Share window, and what reads a share link (js/share-ui.js)
 let scenesWindow = null; // the My scenes window (js/library-ui.js)
@@ -188,6 +191,7 @@ const stampOf = (raw) => (Number.isFinite(raw.updated) ? raw.updated : 0);
 /** The scene of an entry of My scenes is what the studio holds from now on. (Nothing is drawn here: see settle.) */
 function takeRecord(id, raw) {
   state.objects = sanitizeScene(raw).objects;
+  state.markers = sanitizeMarkers(raw.markers);
   applyExportOptions(raw.export);
   state.code = sanitizeCode(raw.code);
   state.sky = !!raw.sky;
@@ -241,12 +245,12 @@ function applyExportOptions(raw) {
 const fileData = () => ({
   app: 'bloxd-particle-studio', version: 1, name: current.name, objects: state.objects,
   export: { target: state.export.target, precision: state.export.precision, hideDist: state.export.hideDist, worldPos: state.export.worldPos },
-  folder: current.folder, tags: current.tags,
+  folder: current.folder, tags: current.tags, markers: state.markers,
   sky: state.sky, snap: state.snap, code: state.code,
 });
 
 /** What the scene is made of, as a text that changes when the scene does. (Which groups are open in the lists is no change.) */
-const contentText = () => `${JSON.stringify(state.objects, (key, value) => (key === 'open' ? undefined : value))}${JSON.stringify([fileData().export, state.code, state.sky, state.snap])}`;
+const contentText = () => `${JSON.stringify(state.objects, (key, value) => (key === 'open' ? undefined : value))}${JSON.stringify([fileData().export, state.code, state.sky, state.snap, state.markers])}`;
 
 /**
  * The scene that is open goes to its place in My scenes, and is the one the
@@ -310,7 +314,7 @@ let unkeptTold = false; // the words about a full store were said (once, until t
 
 // ------------------------------------------------------------------ history
 
-const snapshot = () => JSON.stringify(state.objects);
+const snapshot = () => JSON.stringify({ objects: state.objects, markers: state.markers });
 
 /** Only what is still in the scene stays selected. */
 function pruneSelection() {
@@ -351,7 +355,9 @@ function restore(json) {
   stopPlaying();
   // (which groups are open in the lists is not a step for Undo: they stay as they are now)
   const open = new Map(state.objects.filter(isGroup).map((g) => [g.id, g.open]));
-  state.objects = sanitizeScene({ objects: JSON.parse(json) }).objects;
+  const saved = JSON.parse(json);
+  state.objects = sanitizeScene({ objects: Array.isArray(saved) ? saved : saved.objects }).objects;
+  state.markers = sanitizeMarkers(saved.markers);
   syncLiveTrails();
   for (const g of state.objects) if (isGroup(g) && open.has(g.id)) g.open = open.get(g.id);
   history[history.length - 1] = snapshot(); // the step on top is exactly what is shown now
@@ -1441,6 +1447,7 @@ function pathMotionSection(node) {
   return category('path-motion', 'Move along a path', [
     note('Draw a path with Add › Sketch a path, then select the object you want to move. The path is a guide; its first point starts at this object’s position.'),
     paths.length ? row('Guide', choose) : note('No other drawn path yet. Add or sketch a path first.'),
+    paths.length ? h('button', { type: 'button', onclick: () => { const id = choose.value; if (!nodeOf(id)) return; pathEdit = { source: node.id, guide: id, seconds: seconds.value, steps: steps.value, keys: JSON.stringify(node.keys) }; stopPlaying(); select(id); rewind(); if (!state.studio.on) studioTool(); toast('Edit the guide’s dots, then use Update animation below.'); } }, 'Edit guide path') : null,
     row('Duration', withUnit(seconds, 'seconds')), row('Detail', withUnit(steps, 'keys')),
     h('button', { type: 'button', disabled: !paths.length, onclick: apply }, 'Apply path movement'), message,
     note('The guide is sampled at its starting placement. This replaces existing keys; later edits to the guide do not change the movement. Hide the guide if you only want to see the moving object.'),
@@ -1809,6 +1816,7 @@ function revisionsSection() {
             const restoredCode = sanitizeCode(data.code);
             stopPlaying();
             state.objects = restored;
+            state.markers = sanitizeMarkers(data.markers);
             state.code = restoredCode;
             applyExportOptions(data.export);
             if (typeof data.sky === 'boolean') { state.sky = data.sky; $('#sky').checked = data.sky; if (viewport) viewport.setTheme(data.sky ? 'sky' : 'dark'); }
@@ -2382,6 +2390,20 @@ function studioParts(node, target) {
     dotted ? h('label', { class: 'check line' }, showDots, 'Dots to drag in the 3D view') : null,
     dotted && state.studio.on ? note('Drag a dot to move it. While the dots are there the arrows are away: untick this, or press Esc, to move the whole shape again.') : null,
   ];
+  if (pathEdit && node.id === pathEdit.guide && !target.key) {
+    parts.unshift(h('div', { class: 'path-edit-actions' },
+      note('Edit this guide’s corners, then update the moving object. This replaces its keys; Undo restores them.'),
+      h('button', { type: 'button', onclick: () => {
+        const context = pathEdit, source = nodeOf(context.source);
+        if (!source || JSON.stringify(source.keys) !== context.keys) { toast('The moving object or its keys changed. Select it and apply the path again.', 'warn'); pathEdit = null; renderInspector(); return; }
+        const result = animateAlongPath(state.objects, context.source, context.guide, { seconds: context.seconds, steps: context.steps });
+        if (result.error) { toast(result.error, 'warn'); return; }
+        if (source.keys.length && !confirm('Replace the moving object’s existing keys with this updated path? Undo restores them.')) return;
+        pathEdit = null; stopPlaying(); state.objects = result.objects; select(context.source); state.time = 0;
+        commit(); renderInspector(); refresh(); toast('Animation updated from the edited guide.');
+      } }, 'Update animation'),
+      h('button', { type: 'button', onclick: () => { const id = pathEdit.source; pathEdit = null; if (nodeOf(id)) select(id); else renderInspector(); } }, 'Return without updating')));
+  }
   if (target.key && def) {
     // (the shape a key gives it has its sliders here; those of the shape it starts with are under Shape)
     parts.push(
@@ -2930,7 +2952,7 @@ function renderTimeline() {
       fadeIn: !group && node.fadeIn, fade: !group && node.fade,
     };
   });
-  timeline.render({ rows, primary: state.selected, time: state.time, duration: duration() });
+  timeline.render({ rows, primary: state.selected, time: state.time, duration: duration(), markers: state.markers });
   updateTimeBar();
 }
 
@@ -3255,6 +3277,7 @@ function settle() {
   if (codeWindow) codeWindow.close();
   if ($('#export-dialog').open) $('#export-dialog').close();
   if (share) share.hide();
+  pathEdit = null;
   $('#trail-warning').hidden = true;
   syncLiveTrails();
   if (closeSketchInView) closeSketchInView();
@@ -3289,12 +3312,14 @@ function settle() {
  * `quiet`: before the page is drawn for the first time (then nothing is drawn here either).
  */
 function beginScene(name, scene, { named = false, link = '', quiet = false } = {}) {
+  pathEdit = null;
   const time = Date.now();
   Object.assign(current, {
     id: library.newId(), name: name ? library.nameFor(name) : library.nameFor('Scene', { numbered: true }), named: named && !!name,
     created: time, updated: time, thumb: '', link, folder: '', tags: [], pictured: '', seen: null,
   });
   state.objects = scene.objects;
+  state.markers = sanitizeMarkers(scene.markers);
   state.code = scene.code || sanitizeCode(null);
   applyExportOptions(scene.export);
   if (!quiet) {
@@ -3316,7 +3341,7 @@ function roomForScene() {
 
 /** The New button: an empty scene of its own. True when there is one now. */
 function newScene() {
-  if (nobodys() && !state.objects.length) {
+  if (nobodys() && !state.objects.length && !state.markers.length) {
     toast('The scene is already empty.');
     return true;
   }
@@ -3340,7 +3365,7 @@ async function openFile(file) {
   }
   if (!roomForScene()) return;
   const left = leaveScene();
-  beginScene(nameOfFile(raw, file.name), { objects, code: sanitizeCode(raw.code), export: raw.export }, { named: true });
+  beginScene(nameOfFile(raw, file.name), { objects, code: sanitizeCode(raw.code), export: raw.export, markers: raw.markers }, { named: true });
   toast(`Opened "${file.name}" as the scene "${current.name}".${left}`);
 }
 
@@ -3477,7 +3502,7 @@ function storeTrouble() {
  * (What that means for My scenes: see nobodys.)
  */
 function untouched() {
-  if (state.code.graph.nodes.length || state.code.own) return false;
+  if (state.code.graph.nodes.length || state.code.own || state.markers.length) return false;
   if (!state.objects.length) return true;
   const text = (objects) => sceneText({ objects: sanitizeScene({ objects: clone(objects) }).objects, export: null, code: null });
   const mine = text(state.objects);
@@ -3521,7 +3546,7 @@ function sharedTwin(scene) {
     if (entry.link !== mark || entry.id === current.id) continue;
     try {
       const raw = library.read(entry.id);
-      if (sceneText(shareData({ objects: raw.objects, export: raw.export, code: raw.code })) === text) return entry.id;
+      if (sceneText(shareData({ objects: raw.objects, export: raw.export, code: raw.code, markers: raw.markers })) === text) return entry.id;
     } catch { /* a scene that cannot be read is not that one */ }
   }
   return null;
@@ -4116,6 +4141,32 @@ function bindShapePeek(grid) {
   window.addEventListener('blur', hide);
 }
 
+function showMarkers() {
+  const dialog = $('#markers-dialog'), list = $('#markers-list');
+  const render = () => {
+    list.replaceChildren(...state.markers.map((marker, index) => {
+      const label = h('input', { type: 'text', maxLength: 60, value: marker.label, 'aria-label': `Marker ${index + 1} label` });
+      const time = h('input', { type: 'number', min: 0, max: MAX_MARKER_TIME, step: 0.05, value: marker.time, 'aria-label': `Marker ${index + 1} time` });
+      const message = h('span', { class: 'note', role: 'status' });
+      return h('div', { class: 'marker-entry' }, label, time, h('span', {}, 's'),
+        h('button', { type: 'button', onclick: () => {
+          if (time.value === '' || !Number.isFinite(Number(time.value)) || Number(time.value) < 0 || Number(time.value) > MAX_MARKER_TIME) { message.textContent = `Time must be 0–${MAX_MARKER_TIME} seconds.`; return; }
+          state.markers[index] = sanitizeMarkers([{ label: label.value, time: time.value }])[0];
+          state.markers = sanitizeMarkers(state.markers); commit(); refresh(); render();
+        } }, 'Save'),
+        h('button', { type: 'button', onclick: () => { seek(marker.time, 0, true); dialog.close(); } }, 'Go'),
+        h('button', { type: 'button', class: 'danger', onclick: () => { state.markers.splice(index, 1); commit(); refresh(); render(); } }, 'Delete'), message);
+    }), !state.markers.length ? note('No markers yet. Add one at the current time.') : null);
+    $('#marker-add').disabled = state.markers.length >= MAX_MARKERS;
+  };
+  $('#marker-add').onclick = () => {
+    if (state.markers.length >= MAX_MARKERS) return;
+    state.markers = sanitizeMarkers([...state.markers, { time: state.time, label: `Marker ${state.markers.length + 1}` }]);
+    commit(); refresh(); render();
+  };
+  render(); if (!dialog.open) dialog.showModal();
+}
+
 function bindTimeline() {
   const changed = (done) => {
     if (done) commit();
@@ -4155,6 +4206,7 @@ function bindTimeline() {
   });
   // After a click the keyboard goes back to the shortcuts (Space plays, it does not press the button again).
   const press = (id, action) => { $(id).onclick = () => { action(); $(id).blur(); }; };
+  press('#tl-markers', showMarkers);
   press('#tl-home', rewind);
   press('#tl-play', togglePlay);
   press('#tl-key', addKeyHere);
@@ -4644,7 +4696,7 @@ async function start() {
     current.text = contentText();
   }
   share = createShare({
-    data: () => ({ objects: state.objects, export: fileData().export, code: state.code }),
+    data: () => ({ objects: state.objects, export: fileData().export, code: state.code, markers: state.markers }),
   });
   history.push(snapshot());
   // A share link in the address. Its scene is put in before the page is drawn, as one more of My scenes (or the

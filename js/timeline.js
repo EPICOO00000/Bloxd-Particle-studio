@@ -162,11 +162,20 @@ export function createTimeline(root, on) {
     render(next) {
       model = next;
       // room for the whole show and a little more, so things can be dragged later
-      const extent = Math.max(6, model.duration * 1.2, model.duration + 2, model.time + 1);
+      const extent = Math.max(6, model.duration * 1.2, model.duration + 2, model.time + 1, ...(model.markers || []).map((m) => m.time + 1));
       const room = Math.max(120, scroll.clientWidth - NAMES - PAD - 24);
       if (!held) pps = Math.max(2, (room / extent) * zoom);
       canvas.style.width = `${Math.ceil(x(extent) + 16)}px`;
       drawRuler(extent);
+      ruler.querySelectorAll('.tl-marker').forEach((node) => node.remove());
+      (model.markers || []).forEach((marker) => {
+        const flag = el('tl-marker', ruler, 'button');
+        flag.type = 'button'; flag.style.left = `${x(marker.time)}px`;
+        flag.textContent = `◆ ${marker.label}`; flag.title = `${marker.label} · ${marker.time} s`;
+        flag.setAttribute('aria-label', `Go to ${marker.label} at ${marker.time} seconds`);
+        flag.addEventListener('pointerdown', (event) => event.stopPropagation());
+        flag.addEventListener('click', (event) => { event.stopPropagation(); on.seek(marker.time, 0, true); });
+      });
 
       const seen = new Set();
       model.rows.forEach((data, order) => {

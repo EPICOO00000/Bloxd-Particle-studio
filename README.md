@@ -606,6 +606,15 @@ source gives you a snapshot, not a link to an unrelated object. A trail can have
 at most 120 particles and must fit within the scene's 500-object limit. More
 trail particles also make the export larger and may affect game performance.
 
+### Timeline markers
+
+Open **Timeline › Markers** and add a marker at the current playhead time. Give
+it a label and time, then save it. Select a labelled flag on the ruler or use
+**Go** in the marker list to jump there. The list also lets you edit or delete
+markers. Up to 100 markers are saved with the scene, included in scene files
+and share links, and can be undone or redone. They are notes only: they do not
+change playback, its duration, or generated game code.
+
 ### Move along a drawn path
 
 Use **Add › Sketch a path** (or create a drawn path), then select a different
@@ -615,7 +624,7 @@ starting placement and its first point is aligned with the object's starting
 position. Closed paths return to their start; the object follows straight
 segments between up to 12 editable keys. Hide the guide if it should not appear
 in the effect. Existing keys are replaced after confirmation; Undo restores
-them. Later changes to the guide do not update the generated animation.
+them. To change the guide afterwards, select the moving object, choose its guide in **Move along a path**, and press **Edit guide path**. Drag its corners in Shape Studio (or type their positions and add or remove corners), then press **Update animation**. This replaces the object’s keys after confirmation; undo restores them. Changes to the guide do not update the animation until you apply them.
 
 ### Organise scenes
 

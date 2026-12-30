@@ -18,6 +18,7 @@
 // (and unpackScene() keeps reading the old ones).
 
 import { sanitizeScene, newId, MAX_PLAYS, MAX_DEPTH } from './scene.js';
+import { sanitizeMarkers } from './markers.js';
 import { sanitizeCode, newNodeId } from './nodes.js';
 import { formPoints, formKey } from './forms.js';
 import { MAX_POINTS } from './deform.js';
@@ -147,6 +148,7 @@ export function shareData(data, { withCode = true } = {}) {
     objects: sanitizeScene({ objects: clone((data && data.objects) || []) }).objects,
     export: exportOptions(data && data.export),
     code: withCode && (code.graph.nodes.length || code.own) ? code : null,
+    ...(sanitizeMarkers(data && data.markers).length ? { markers: sanitizeMarkers(data.markers) } : {}),
   };
 }
 
@@ -155,8 +157,9 @@ export function shareData(data, { withCode = true } = {}) {
  *   full : nothing is left out (see sharedPacked: for a scene that does not come back the same the short way)
  */
 export function packScene(data, { full = false } = {}) {
-  if (full) return { v: 1, full: { objects: data.objects, export: data.export, code: data.code } };
+  if (full) return { v: 1, full: { objects: data.objects, export: data.export, code: data.code, ...(data.markers?.length ? { markers: sanitizeMarkers(data.markers) } : {}) } };
   const out = { v: 1, objects: packObjects(data.objects) };
+  if (data.markers?.length) out.markers = sanitizeMarkers(data.markers);
   const options = packExport(data.export);
   if (options) out.export = options;
   const code = data.code ? packCode(data.code) : null;
@@ -239,15 +242,16 @@ export function unpackScene(packed) {
   let raw;
   if (isObject(packed.full)) {
     if (!Array.isArray(packed.full.objects)) throw new ShareError('broken');
-    raw = { objects: packed.full.objects, export: packed.full.export, code: isObject(packed.full.code) ? packed.full.code : null };
+    raw = { objects: packed.full.objects, export: packed.full.export, code: isObject(packed.full.code) ? packed.full.code : null, markers: packed.full.markers };
   } else {
-    raw = { objects: unpackObjects(packed.objects), export: { ...clone(EXPORT_V1), ...(isObject(packed.export) ? packed.export : {}) }, code: unpackCode(packed.code) };
+    raw = { objects: unpackObjects(packed.objects), export: { ...clone(EXPORT_V1), ...(isObject(packed.export) ? packed.export : {}) }, code: unpackCode(packed.code), markers: packed.markers };
   }
   const code = raw.code ? sanitizeCode(raw.code) : null;
   return {
     objects: sanitizeScene({ objects: raw.objects }).objects,
     export: exportOptions(raw.export),
     code: code && (code.graph.nodes.length || code.own) ? code : null,
+    ...(sanitizeMarkers(raw.markers).length ? { markers: sanitizeMarkers(raw.markers) } : {}),
   };
 }
 
@@ -269,7 +273,7 @@ export function sceneText(data) {
       lang: data.code.lang,
     };
   }
-  return JSON.stringify({ objects, export: data.export, code });
+  return JSON.stringify({ objects, export: data.export, code, ...(sanitizeMarkers(data.markers).length ? { markers: sanitizeMarkers(data.markers) } : {}) });
 }
 
 /**

@@ -804,3 +804,11 @@ dialog::backdrop { background: #000a; }
 .sketch-view-controls { position: absolute; z-index: 21; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid #53647e; border-radius: 8px; background: rgba(18, 26, 41, .96); max-height: 45%; overflow: auto; }
 .sketch-view-controls label { white-space: nowrap; }
 .sketch-view-info { flex-basis: 100%; font-size: .8rem; }
+
+/* Timeline annotations */
+.tl-marker { position: absolute; top: 0; z-index: 3; border: 0; background: var(--panel-2); color: #ffd24a; padding: 0 3px; line-height: 20px; font-size: 11px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.markers-list { display: grid; gap: 8px; }
+.marker-entry { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.marker-entry input[type="text"] { flex: 1 1 160px; min-width: 0; }
+.marker-entry input[type="number"] { width: 85px; }
+.marker-entry .note { flex-basis: 100%; }
