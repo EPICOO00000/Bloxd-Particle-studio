@@ -32,7 +32,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=fee88062",
+  "./js/app.js": "./js/app.js?v=142d051f",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -112,6 +112,7 @@
   "./js/share.js": "./js/share.js?v=7dc02c14",
   "./js/sketch.js": "./js/sketch.js?v=da85467c",
   "./js/timeline.js": "./js/timeline.js?v=55ce0ec2",
+  "./js/trails.js": "./js/trails.js?v=6c749800",
   "./js/trash.js": "./js/trash.js?v=c0980591",
   "./js/ui.js": "./js/ui.js?v=c34b0556",
   "./js/viewport.js": "./js/viewport.js?v=433d64a2",
@@ -128,7 +129,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = '9e976be52868';
+  var mine = '77d397a08ed6';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -391,6 +392,7 @@
   <div class="dialog-body about-body">
     <h3>What is new</h3>
     <ul class="steps" id="about-news">
+      <li><b>Particle trails.</b> Select a particle or shape and open Settings &rsaquo; Particle trail to leave fading particles behind its movement. Set the spacing and length, then create an editable trail.</li>
       <li><b>Draw in the view.</b> Use &ldquo;+ Sketch a path&rdquo; in Add to draw with a mouse or finger on an upright plane. Snap, mirror, smooth, close or erase your line, then add it as particles.</li>
       <li><b>Scene history and recovery.</b> With nothing selected, open Settings &rsaquo; Scene history to compare and restore earlier versions. Recently deleted scenes can be restored in My scenes. These are kept in this browser, so save important scenes as files too.</li>
       <li><b>Change several at once.</b> Select several objects or a group to change their texture, colour, size or timing together. With nothing selected, Settings &rsaquo; Find and replace changes starting colours or textures across the scene.</li>

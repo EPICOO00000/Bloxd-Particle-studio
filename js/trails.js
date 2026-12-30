@@ -1,0 +1,59 @@
+// Make an editable, exportable trail by sampling an object's existing motion.
+// The samples are ordinary particles: nothing special is required in the game.
+import { createGroup, createObject, isGroup, sceneTree, MAX_PLAYS } from './scene.js';
+import { MAX_OBJECTS, uniqueName } from './edits.js';
+import { LIFE_PER_SECOND, MAX_START, staySeconds, planOf, piecesAt, applyMatrix } from './motion.js';
+
+export const MAX_TRAIL_PARTICLES = 120;
+const round = (n) => Number(n.toFixed(3)) + 0;
+const valid = (value, min, max) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max;
+
+/**
+ * Bake emissions from the centre of one particle object or shape. Time and
+ * positions come from the same motion plan as the preview/export, including
+ * animated parents and repeats. Scatter is random, so this follows the centre,
+ * not an individual randomly scattered particle. No input object is mutated.
+ */
+export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true } = {}) {
+  if (!Array.isArray(objects)) return { error: 'The scene could not be read.' };
+  const tree = sceneTree(objects);
+  const source = tree.byId.get(id);
+  if (!source || isGroup(source) || source.preset) return { error: 'Select one particle or shape, not a group or game effect.' };
+  if (tree.isHidden(source)) return { error: 'Show this object and its groups before making a trail.' };
+  if (!valid(spacing, 0.05, 10)) return { error: 'Spacing must be between 0.05 and 10 seconds.' };
+  if (!valid(length, 0.1, 30)) return { error: 'Trail length must be between 0.1 and 30 seconds.' };
+  spacing = Number(spacing); length = Number(length);
+  const plays = [source, ...tree.chainOf(source)].reduce((n, o) => n * o.repeat, 1);
+  if (plays > MAX_PLAYS) return { error: 'This object repeats too many times to make a trail. Reduce its repeats first.' };
+  const paths = tree.playsOf(source);
+  const perPlay = Math.ceil(staySeconds(source) / spacing - 1e-9);
+  if (perPlay * paths.length > MAX_TRAIL_PARTICLES) return { error: `A trail can have at most ${MAX_TRAIL_PARTICLES} particles. Increase the spacing or reduce the duration or repeats.` };
+  if (objects.length + 1 + perPlay * paths.length > MAX_OBJECTS) return { error: `A scene can hold ${MAX_OBJECTS} objects and groups. Make room or increase the spacing.` };
+  const samples = [];
+  for (const play of paths) {
+    if (play.start + Math.max(0, perPlay - 1) * spacing > MAX_START + 1e-9) return { error: `A trail particle cannot start after ${MAX_START} seconds. Shorten the animation or its repeats.` };
+    const plan = planOf(source, play);
+    for (let i = 0; i < perPlay; i++) {
+      const time = play.start + i * spacing;
+      const shown = piecesAt(plan, time * LIFE_PER_SECOND);
+      if (!shown.length) continue;
+      const { piece, u, w } = shown[0];
+      const pos = applyMatrix(piece.P, [0, 0, 0]);
+      if (piece.V && u) {
+        const v = applyMatrix(piece.V, [0, 0, 0]);
+        for (let axis = 0; axis < 3; axis++) pos[axis] += v[axis] * u;
+      }
+      if (piece.g && w) for (let axis = 0; axis < 3; axis++) pos[axis] += piece.g[axis] * w;
+      if (pos.some((v) => !Number.isFinite(v) || Math.abs(v) > 500)) return { error: 'The trail goes outside the supported 500-block range.' };
+      samples.push({ time: round(time), pos: pos.map(round) });
+    }
+  }
+  if (!samples.length) return { error: 'No visible trail points were found. Check the object timing.' };
+  const group = createGroup({ name: uniqueName(objects, `${source.name.slice(0, 32)} trail`), pos: [0, 0, 0] });
+  const dots = samples.map((sample, i) => createObject('point', {
+    name: `Trail ${i + 1}`, parent: group.id, pos: sample.pos, start: sample.time,
+    texture: source.texture, color: source.color, color2: source.color2, blend: source.blend,
+    size: source.size, size2: source.size2, life: length * LIFE_PER_SECOND, fade: !!fade,
+  }));
+  return { objects: [...objects, group, ...dots], id: group.id, count: dots.length };
+}

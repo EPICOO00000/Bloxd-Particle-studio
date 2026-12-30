@@ -13,7 +13,8 @@ test('About announces the latest creative tools and marks them as new', () => {
   }
   assert.match(news, /kept in this browser/);
   const app = read('js/app.js');
-  assert.match(app, /const NEWS = 'creative-tools-update';/);
+  assert.ok(news.includes('Particle trails'));
+  assert.match(app, /const NEWS = 'particle-trails-update';/);
   assert.match(app, /recalled\('news\.seen', ''\) !== NEWS/);
   assert.match(app, /keep\('news\.seen', NEWS\)/);
 });
