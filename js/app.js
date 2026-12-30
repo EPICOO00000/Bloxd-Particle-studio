@@ -41,6 +41,7 @@ import { sceneText, shareData, SHARE_ERRORS } from './share.js';
 import { createLibrary, browserStores, cleanName, cleanThumb, fileNameOf, nameOfFile, markOf, MAX_SCENES } from './library.js';
 import { createScenes } from './library-ui.js';
 import { multiEdit, replaceAppearance } from './multi-edit.js';
+import { makeTrail, MAX_TRAIL_PARTICLES } from './trails.js';
 import { createRevisions, compareRevisions } from './revisions.js';
 import { createTrash } from './trash.js';
 import { captureObjects, insertObjects, createObjectLibrary } from './object-library.js';
@@ -1337,6 +1338,29 @@ function movesSection(node) {
   return category('moves', 'Ready-made moves', [row('Move', choose), box], { summary: h('span', {}, usable.map((m) => m.name).slice(0, 3).join(', ') + ' ...') });
 }
 
+/** Create a trail as ordinary timed particles so preview and game export agree. */
+function trailSection(node) {
+  const spacing = selectOnEntry(h('input', { type: 'number', min: 0.05, max: 10, step: 0.05, value: 0.25, 'aria-label': 'Trail spacing in seconds' }));
+  const length = selectOnEntry(h('input', { type: 'number', min: 0.1, max: 30, step: 0.1, value: 1, 'aria-label': 'Trail length in seconds' }));
+  const fade = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Fade trail particles' });
+  const message = h('p', { class: 'note', 'aria-live': 'polite' });
+  const make = () => {
+    const source = selectedObject();
+    if (!source || source.id !== node.id) return;
+    const made = makeTrail(state.objects, source.id, { spacing: spacing.value, length: length.value, fade: fade.checked });
+    if (made.error) { message.textContent = made.error; return; }
+    take(made, { ids: [made.id], say: `Trail made with ${plural(made.count, 'particle')}. Undo removes it.` });
+  };
+  return category('trail', 'Particle trail', [
+    note('Leave particles behind the moving centre of this object. Add keys or a ready-made move first.'),
+    row('Spacing', withUnit(spacing, 'seconds between particles')),
+    row('Length', withUnit(length, 'seconds each particle stays')),
+    row('Ending', h('label', { class: 'check' }, fade, ' Fade out')),
+    h('button', { type: 'button', onclick: make }, 'Create trail'), message,
+    note(`Creates up to ${MAX_TRAIL_PARTICLES} editable particles in a new group, using the starting texture, colour and size. It follows the centre, not random scatter. The trail is a snapshot: delete it and create it again after changing the motion.`),
+  ]);
+}
+
 function motionSection(isShape) {
   const flies = (o) => o.move.some((v) => v !== 0) || o.spread > 0 || o.expand !== 0 || o.gravity !== 0;
   return category('motion', 'Motion', [
@@ -2030,7 +2054,7 @@ function renderInspector() {
       : node.preset ? [headOf(node), effectSection(), placeSection(node), arrangeSection(nodes), arraySection(nodes)]
       : [headOf(node), lookSection(node), def ? shapeSection(def) : node.shape === TEXT ? textSection(node) : null, node.shape === 'point' ? null : studioSection(),
         placeSection(node), timeSection(node), keysSection(node),
-        movesSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
+        movesSection(node), trailSection(node), motionSection(node.shape !== 'point'), arrangeSection(nodes), arraySection(nodes)];
   }
   const top = panel.scrollTop;
   panel.replaceChildren(...parts.filter(Boolean));
@@ -4219,7 +4243,7 @@ function pointerIs(finger) {
 }
 
 /** What the list in the About window is about. A new one puts the dot on the "?" until the window was opened. */
-const NEWS = 'creative-tools-update';
+const NEWS = 'particle-trails-update';
 
 /** The "?" at the end of the top bar: what is new, where to report a problem, and which version this is. */
 function bindAbout() {

@@ -582,6 +582,22 @@ What is over before the marker, or only comes once the group is up, is not
 changed. The message after Apply says how many those are. Undo takes all of it
 back in one step.
 
+### Particle trails
+
+Select a particle or shape, add keys or a ready-made move, then open **Settings ›
+Particle trail**. Choose the spacing in seconds between emitted particles, how
+long each particle stays, and whether it fades out. **Create trail** samples the
+moving centre, including animated parent groups and repeats, and creates a group
+of ordinary timed particles. Change or delete those particles like other objects;
+one Undo removes the new trail. Preview and export use the same particle system.
+
+The trail takes the source's starting texture, colour and size; it follows the
+centre rather than random scatter, and does not follow later colour or size keys.
+It is a snapshot of the motion at creation time, not a live link: after editing
+the source motion, delete the old trail and create it again. A trail can have at
+most 120 particles and must fit within the scene's 500-object limit. More trail
+particles also make the export larger and may affect game performance.
+
 ### Colour and size at a key
 
 A key can also change the look. Click a diamond on the timeline, open Keys and
