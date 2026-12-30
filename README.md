@@ -586,7 +586,7 @@ back in one step.
 
 Select a particle or shape, add keys or a ready-made move, then open **Settings ›
 Particle trail**. Choose the spacing in seconds between emitted particles, how
-long each particle stays, and whether it fades out. **Create trail** samples the
+long each particle stays, whether it fades out, and optionally a custom colour and particle size. Leave Custom unchecked to inherit the source appearance. **Create trail** samples the
 moving centre, including animated parent groups and repeats, and creates a group
 of ordinary timed particles. One Undo removes the new trail. Preview and export
 use the same particle system.
@@ -595,7 +595,7 @@ use the same particle system.
 source or parent animation and starting appearance change. It follows the centre,
 not random scatter, and uses the starting texture, colour and size rather than
 animated look keys. Clear the checkbox to make an independent snapshot instead.
-Existing snapshot trails remain unchanged. Select a linked trail group and press
+Existing snapshot trails remain unchanged. Select a linked trail group to change its trail design or press
 **Detach trail** to edit it independently; editing the group or its particles
 also detaches it automatically. If the source is deleted or the new motion
 exceeds a limit, the trail detaches with a warning and keeps its previous
@@ -605,6 +605,25 @@ Links survive scene saves and share links. Saving or copying a trail without its
 source gives you a snapshot, not a link to an unrelated object. A trail can have
 at most 120 particles and must fit within the scene's 500-object limit. More
 trail particles also make the export larger and may affect game performance.
+
+### Move along a drawn path
+
+Use **Add › Sketch a path** (or create a drawn path), then select a different
+particle, shape or group and open **Settings › Move along a path**. Select the
+guide, duration and number of keys, and apply. The guide is sampled at its
+starting placement and its first point is aligned with the object's starting
+position. Closed paths return to their start; the object follows straight
+segments between up to 12 editable keys. Hide the guide if it should not appear
+in the effect. Existing keys are replaced after confirmation; Undo restores
+them. Later changes to the guide do not update the generated animation.
+
+### Organise scenes
+
+Open **My scenes**, expand **Folder & tags** on a scene, enter a folder and
+comma-separated tags, and save the labels. Search matches scene names, folders
+and tags; the folder selector narrows the list. Labels are local to the browser
+and are copied when duplicating a scene. As with other browser-stored data, save
+important work as files too. Labels are not part of share links.
 
 ### Colour and size at a key
 

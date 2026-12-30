@@ -15,7 +15,7 @@ const valid = (value, min, max) => value !== '' && Number.isFinite(Number(value)
  * animated parents and repeats. Scatter is random, so this follows the centre,
  * not an individual randomly scattered particle. No input object is mutated.
  */
-export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true, linked = false, includeHidden = false } = {}) {
+export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true, linked = false, includeHidden = false, color = null, size = null } = {}) {
   if (!Array.isArray(objects)) return { error: 'The scene could not be read.' };
   const tree = sceneTree(objects);
   const source = tree.byId.get(id);
@@ -24,7 +24,10 @@ export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true
   if (tree.chainOf(source).some((g) => g.liveTrail)) return { error: 'Detach this linked trail before using one of its particles as a source.' };
   if (!valid(spacing, 0.05, 10)) return { error: 'Spacing must be between 0.05 and 10 seconds.' };
   if (!valid(length, 0.1, 30)) return { error: 'Trail length must be between 0.1 and 30 seconds.' };
+  if (color !== null && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))) return { error: 'Choose a valid trail colour.' };
+  if (size !== null && !valid(size, 0.01, 50)) return { error: 'Trail size must be between 0.01 and 50.' };
   spacing = Number(spacing); length = Number(length);
+  color = color === null ? null : color.toLowerCase(); size = size === null ? null : Number(size);
   const plays = [source, ...tree.chainOf(source)].reduce((n, o) => n * o.repeat, 1);
   if (plays > MAX_PLAYS) return { error: 'This object repeats too many times to make a trail. Reduce its repeats first.' };
   const paths = tree.playsOf(source);
@@ -54,11 +57,11 @@ export function makeTrail(objects, id, { spacing = 0.25, length = 1, fade = true
   const group = createGroup({ name: uniqueName(objects, `${source.name.slice(0, 32)} trail`), pos: [0, 0, 0] });
   const dots = samples.map((sample, i) => createObject('point', {
     name: `Trail ${i + 1}`, parent: group.id, pos: sample.pos, start: sample.time,
-    texture: source.texture, color: source.color, color2: source.color2, blend: source.blend,
-    size: source.size, size2: source.size2, life: length * LIFE_PER_SECOND, fade: !!fade,
+    texture: source.texture, color: color ?? source.color, color2: color === null ? source.color2 : null, blend: source.blend,
+    size: size ?? source.size, size2: size === null ? source.size2 : null, life: length * LIFE_PER_SECOND, fade: !!fade,
   }));
   const result = [...objects, group, ...dots];
-  if (linked) group.liveTrail = { source: id, spacing, length, fade: !!fade, signature: trailSignature(group, result) };
+  if (linked) group.liveTrail = { source: id, spacing, length, fade: !!fade, ...(color !== null ? { color } : {}), ...(size !== null ? { size } : {}), signature: trailSignature(group, result) };
   return { objects: result, id: group.id, count: dots.length };
 }
 
@@ -100,12 +103,12 @@ export function syncTrails(objects) {
       notices.push(`"${group.name}" was detached because ${reason}. Its particles are kept.`);
       continue;
     }
-    const sourceKey = JSON.stringify([t.source, t.spacing, t.length, t.fade, source, ...tree.chainOf(source)]);
+    const sourceKey = JSON.stringify([t.source, t.spacing, t.length, t.fade, t.color, t.size, source, ...tree.chainOf(source)]);
     const previous = cache.get(group.id);
     if (previous && previous.sourceKey === sourceKey && previous.signature === signature) continue;
     const memberIds = new Set(members.map((o) => o.id));
     const base = result.filter((o) => o.id !== group.id && !memberIds.has(o.id));
-    const made = makeTrail(base, source.id, { spacing: t.spacing, length: t.length, fade: t.fade, includeHidden: true });
+    const made = makeTrail(base, source.id, { spacing: t.spacing, length: t.length, fade: t.fade, color: t.color ?? null, size: t.size ?? null, includeHidden: true });
     if (made.error) {
       const detached = { ...group }; delete detached.liveTrail;
       result = result.map((o) => o === group ? detached : o);

@@ -102,3 +102,19 @@ test('copying and library insertion never link to an unrelated original source',
  assert.deepEqual(res.notices,[]);
  assert.ok(group(res.objects,linked.id).liveTrail);
 });
+
+test('custom trail colour and size persist and survive regeneration independently', () => {
+  const source = createObject('point', { id: 'designed-source', color: '#ff0000', size: 1 });
+  const made = makeTrail([source], source.id, { linked: true, color: '#22AAbb', size: 2, fade: false });
+  assert.equal(made.error, undefined);
+  const saved = sanitizeScene({ objects: made.objects }).objects;
+  const group = saved.find((o) => o.liveTrail);
+  assert.equal(group.liveTrail.color, '#22aabb'); assert.equal(group.liveTrail.size, 2);
+  const changed = saved.map((o) => o.id === source.id ? { ...o, color: '#ffffff', size: 3 } : o);
+  const updated = syncTrails(changed).objects;
+  for (const dot of updated.filter((o) => o.parent === group.id)) {
+    assert.equal(dot.color, '#22aabb'); assert.equal(dot.size, 2); assert.equal(dot.fade, false);
+  }
+  assert.ok(makeTrail([source], source.id, { color:'red' }).error);
+  assert.ok(makeTrail([source], source.id, { size:0 }).error);
+});

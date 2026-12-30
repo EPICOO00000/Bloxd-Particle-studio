@@ -48,6 +48,20 @@ export function cleanName(raw) {
   return text.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
 }
 
+/** Local organisation labels: bounded, single-line and safe for display. */
+export const cleanFolder = (raw) => cleanName(raw);
+export function cleanTags(raw) {
+  const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+  const out = [], seen = new Set();
+  for (const part of parts.slice(0, 50)) {
+    const tag = cleanName(part).slice(0, 24).trim();
+    if (!tag || seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase()); out.push(tag);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 /** A picture that may be shown: a small image as a data URL, and nothing else. Empty otherwise. */
 export const cleanThumb = (raw) => (typeof raw === 'string' && raw.length <= MAX_THUMB && PICTURE.test(raw) ? raw : '');
 
@@ -224,6 +238,7 @@ export function createLibrary({ local = null, session = null, now = () => Date.n
         count: raw.objects.filter((o) => isObject(o) && o.shape !== 'group').length,
         thumb: cleanThumb(raw.thumb),
         named: raw.named === true,
+        folder: cleanFolder(raw.folder), tags: cleanTags(raw.tags),
         link: typeof raw.link === 'string' ? raw.link.slice(0, 20) : '',
       });
     }
@@ -255,6 +270,15 @@ export function createLibrary({ local = null, session = null, now = () => Date.n
   }
 
   /** Another name for a scene. Returns the name it has now (null: there is no such scene). */
+  /** Set local folder and tags without changing the scene content stamp. */
+  function organize(id, folder, tags) {
+    const raw = read(id);
+    if (!raw) return { error: 'This scene is no longer here.' };
+    raw.folder = cleanFolder(folder); raw.tags = cleanTags(tags);
+    const kept = write(id, raw);
+    return { folder: raw.folder, tags: raw.tags, kept };
+  }
+
   function rename(id, name) {
     const raw = read(id);
     if (!raw) return null;
@@ -322,7 +346,7 @@ export function createLibrary({ local = null, session = null, now = () => Date.n
   const hasRoom = () => list().length < MAX_SCENES;
 
   return {
-    read, write, remove, list, newId, nameFor, rename, duplicate, point, pointer, adopt,
+    read, write, remove, list, newId, nameFor, rename, organize, duplicate, point, pointer, adopt,
     /** Can the browser keep scenes at all? (False: a private window, or a page that may not store anything.) */
     persistent: () => store.works(),
     /** Is every scene with the browser now? (False: its store is full, and some are only in memory until the page is closed.) */

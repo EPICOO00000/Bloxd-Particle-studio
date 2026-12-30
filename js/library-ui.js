@@ -26,6 +26,8 @@ export function createScenes(hooks) {
   const grid = $('#scenes-grid');
   const status = $('#scenes-status');
   const deleted = $('#scenes-deleted');
+  const search = $('#scenes-search');
+  const folderFilter = $('#scenes-folder');
   let said = null; // what the window says about the last thing done: { text, kind, undo }
   let opening = false; // the window is on its way up: what is said now is for it
 
@@ -64,10 +66,22 @@ export function createScenes(hooks) {
       // (Esc while typing: the old name is back, and the window stays open)
       else if (e.key === 'Escape' && name.value !== entry.name) { e.preventDefault(); e.stopPropagation(); name.value = entry.name; }
     };
+    const folder = h('input', { type: 'text', maxLength: 40, value: entry.folder || '', placeholder: 'Unfiled', 'aria-label': `Folder for ${entry.name}` });
+    const tags = h('input', { type: 'text', maxLength: 250, value: (entry.tags || []).join(', '), placeholder: 'comma, separated', 'aria-label': `Tags for ${entry.name}` });
+    const organise = h('details', { class: 'scene-organize' }, h('summary', {}, 'Folder & tags'),
+      h('label', {}, 'Folder', folder), h('label', {}, 'Tags', tags),
+      h('button', { type: 'button', onclick: () => {
+        const result = hooks.organize(entry.id, folder.value, tags.value);
+        said = result.error ? { text: result.error, kind: 'warn' } : result.kept
+          ? { text: `Organised "${entry.name}".` } : { text: 'Browser storage is full: these labels may be lost after closing this tab.', kind: 'warn' };
+        render();
+      } }, 'Save labels'));
     return h('div', { class: `scene-card${open ? ' is-open' : ''}`, 'data-id': entry.id },
       picture,
       name,
       h('div', { class: 'scene-meta' }, [count(entry.count, 'object'), whenText(entry.updated)].filter(Boolean).join(' · ')),
+      entry.folder || entry.tags.length ? h('div', { class: 'scene-meta', title: [entry.folder, ...entry.tags].filter(Boolean).join(' · ') }, [entry.folder, ...entry.tags].filter(Boolean).join(' · ')) : null,
+      organise,
       h('div', { class: 'scene-tools' },
         h('button', {
           type: 'button', title: `A copy of "${entry.name}", as a scene of its own`,
@@ -96,12 +110,19 @@ export function createScenes(hooks) {
   function render() {
     const open = hooks.current();
     const at = grid.scrollTop;
+    const entries = hooks.list();
+    const was = folderFilter.value;
+    folderFilter.replaceChildren(h('option', { value: '' }, 'All folders'), h('option', { value: 'unfiled' }, 'Unfiled'), ...[...new Set(entries.map((e) => e.folder).filter(Boolean))].sort((a,b) => a.localeCompare(b)).map((name) => h('option', { value: `folder:${name}` }, name)));
+    folderFilter.value = [...folderFilter.options].some((o) => o.value === was) ? was : '';
+    const term = search.value.trim().toLowerCase();
+    const shown = entries.filter((e) => (!folderFilter.value || (folderFilter.value === 'unfiled' ? !e.folder : e.folder === folderFilter.value.slice(7))) && [e.name, e.folder, ...e.tags].join(' ').toLowerCase().includes(term));
     grid.replaceChildren(
       h('button', {
         type: 'button', class: 'scene-new', title: 'A new empty scene',
         onclick: () => { if (hooks.fresh()) dialog.close(); else render(); },
       }, h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), 'New scene'),
-      ...hooks.list().map((entry) => card(entry, entry.id === open)));
+      ...shown.map((entry) => card(entry, entry.id === open)),
+      !shown.length && entries.length ? h('p', { class: 'note' }, 'No scenes match these filters.') : null);
     grid.scrollTop = at;
     const backups = hooks.deleted ? hooks.deleted() : [];
     deleted.replaceChildren(...(backups.length ? backups.map((entry) => h('div', { class: 'revision-row' },
@@ -114,10 +135,13 @@ export function createScenes(hooks) {
     report();
   }
 
+  search.addEventListener('input', render);
+  folderFilter.addEventListener('change', render);
+
   // another tab made, changed or deleted a scene while the window is open here
   window.addEventListener('storage', (e) => {
     if (!dialog.open || (e.key !== null && !String(e.key).startsWith(SCENE_KEY))) return;
-    if (grid.contains(document.activeElement) && document.activeElement.classList.contains('scene-name')) return; // (a name is being typed)
+    if (grid.contains(document.activeElement) && document.activeElement.matches('input')) return; // Do not discard a name or labels being typed.
     render();
   });
 
@@ -125,6 +149,7 @@ export function createScenes(hooks) {
     /** Open the window. */
     show() {
       said = null;
+      search.value = ''; folderFilter.value = '';
       opening = true;
       try {
         hooks.refresh();

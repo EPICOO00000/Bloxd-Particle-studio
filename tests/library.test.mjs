@@ -159,7 +159,7 @@ test('a scene that is kept comes back as it was, and the list knows it', () => {
   const fire = record('Fire', [createGroup({ id: 'g' }), createObject('ring', { parent: 'g' }), createObject('point', { parent: 'g' })], { updated: 50, created: 40, thumb: PICTURE, named: true });
   assert.equal(library.write(id, fire), true);
   assert.deepEqual(library.read(id), fire);
-  assert.deepEqual(library.list(), [{ id, name: 'Fire', created: 40, updated: 50, count: 2, thumb: PICTURE, named: true, link: '' }], 'the group is not counted as an object');
+  assert.deepEqual(library.list(), [{ id, name: 'Fire', created: 40, updated: 50, count: 2, thumb: PICTURE, named: true, folder: '', tags: [], link: '' }], 'the group is not counted as an object');
   assert.deepEqual([...local.map.keys()], [`${SCENE_KEY}${id}`], 'one entry of its own, and no list beside it');
   // written again: the same entry
   library.write(id, { ...fire, name: 'Fire 2' });
@@ -259,7 +259,7 @@ test('nothing that is read back from the store is trusted', () => {
   local.setItem(`${SCENE_KEY}svg`, JSON.stringify({ name: 7, objects: [], thumb: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', updated: 5 }));
   local.setItem(`${SCENE_KEY}huge`, JSON.stringify({ name: 'Huge', objects: [], thumb: `data:image/png;base64,${'A'.repeat(MAX_THUMB)}`, updated: 4 }));
   const [svg, huge, evil] = library.list();
-  assert.deepEqual(svg, { id: 'svg', name: 'Scene', created: 0, updated: 5, count: 0, thumb: '', named: false, link: '' });
+  assert.deepEqual(svg, { id: 'svg', name: 'Scene', created: 0, updated: 5, count: 0, thumb: '', named: false, folder: '', tags: [], link: '' });
   assert.equal(huge.thumb, '', 'a picture that is too big is not shown');
   assert.equal(evil.name.length, MAX_NAME);
   assert.ok(!evil.name.includes('\n'));
@@ -725,4 +725,23 @@ test('the page: My scenes has a button in sight, and its window has what the scr
   assert.ok(readme.includes('(docs/scenes.png)') && fs.statSync(new URL('docs/scenes.png', root)).size > 10000);
   for (const file of ['js/library.js', 'js/library-ui.js', 'tests/library.test.mjs']) assert.ok(readme.includes(`| \`${file}\` | `), `the README lists ${file}`);
   assert.ok(readme.includes(`${MAX_SCENES} scenes`), 'the README says how many scenes are kept');
+});
+
+
+test('scene organisation: bounded labels persist without changing scene content or stamp', () => {
+ const { library, local } = fresh(); const id = library.newId();
+ const original = record('Fire', [createObject('point')], {updated:42});
+ library.write(id, original);
+ const r = library.organize(id, '  Effects  ', ' Magic, fire, MAGIC, , sparks ');
+ assert.deepEqual(r, {folder:'Effects', tags:['Magic','fire','sparks'], kept:true});
+ assert.equal(library.read(id).updated,42);
+ assert.deepEqual(library.read(id).objects, original.objects);
+ assert.deepEqual(library.list()[0].tags, ['Magic','fire','sparks']);
+ assert.equal(library.list()[0].folder, 'Effects');
+ const copy = library.duplicate(id); assert.deepEqual(library.read(copy).tags, ['Magic','fire','sparks']);
+ const restored = createLibrary({local}); assert.equal(restored.list().find(e=>e.id===id).folder, 'Effects');
+ assert.ok(library.organize('missing','x','y').error);
+ library.organize(id,'x'.repeat(100), Array.from({length:20},(_,i)=>'Tag'+i));
+ assert.equal(library.list().find(e=>e.id===id).folder.length,40);
+ assert.equal(library.list().find(e=>e.id===id).tags.length,10);
 });

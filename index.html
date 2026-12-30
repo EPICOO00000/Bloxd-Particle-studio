@@ -6,7 +6,7 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=6363d19e">
+<link rel="stylesheet" href="css/style.css?v=6ec40cc9">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
   The card that Discord and other chats show for a link to the page: a title, a line of words and a picture.
@@ -32,7 +32,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=a331809d",
+  "./js/app.js": "./js/app.js?v=2f8e5698",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -40,19 +40,20 @@
   "./js/edits.js": "./js/edits.js?v=6e3e8fa3",
   "./js/examples-data.js": "./js/examples-data.js?v=724fab64",
   "./js/forms.js": "./js/forms.js?v=7c6e71da",
-  "./js/library-ui.js": "./js/library-ui.js?v=9226ad33",
-  "./js/library.js": "./js/library.js?v=b7431bd2",
+  "./js/library-ui.js": "./js/library-ui.js?v=96400caf",
+  "./js/library.js": "./js/library.js?v=fabd12d2",
   "./js/morph.js": "./js/morph.js?v=d764243e",
   "./js/motion.js": "./js/motion.js?v=ac0014b8",
   "./js/moves.js": "./js/moves.js?v=65b3b429",
   "./js/multi-edit.js": "./js/multi-edit.js?v=bd2b6dcc",
   "./js/nodes.js": "./js/nodes.js?v=b894d335",
   "./js/object-library.js": "./js/object-library.js?v=27160580",
+  "./js/path-motion.js": "./js/path-motion.js?v=07f6c60a",
   "./js/picture.js": "./js/picture.js?v=eb4b5564",
   "./js/presets.js": "./js/presets.js?v=eef1f35f",
   "./js/ready.js": "./js/ready.js?v=5d61fd2d",
   "./js/revisions.js": "./js/revisions.js?v=aaba45c2",
-  "./js/scene.js": "./js/scene.js?v=9a845ecd",
+  "./js/scene.js": "./js/scene.js?v=136bb8fe",
   "./js/shades.js": "./js/shades.js?v=4f432ec7",
   "./js/shape-build.js": "./js/shape-build.js?v=85556960",
   "./js/shape-kit.js": "./js/shape-kit.js?v=2546791d",
@@ -112,7 +113,7 @@
   "./js/share.js": "./js/share.js?v=4fc1c38a",
   "./js/sketch.js": "./js/sketch.js?v=da85467c",
   "./js/timeline.js": "./js/timeline.js?v=55ce0ec2",
-  "./js/trails.js": "./js/trails.js?v=588f9ddd",
+  "./js/trails.js": "./js/trails.js?v=9347f9fb",
   "./js/trash.js": "./js/trash.js?v=c0980591",
   "./js/ui.js": "./js/ui.js?v=c34b0556",
   "./js/viewport.js": "./js/viewport.js?v=433d64a2",
@@ -129,7 +130,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = '1b8a32affafa';
+  var mine = '7d3da472a185';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -393,6 +394,9 @@
   <div class="dialog-body about-body">
     <h3>What is new</h3>
     <ul class="steps" id="about-news">
+      <li><b>Trail designer.</b> Choose a trail colour and particle size independently, and update the design of linked trails.</li>
+      <li><b>Move along a path.</b> Sketch a path, then use it as a guide to generate editable animation keys for an object.</li>
+      <li><b>Organise My scenes.</b> Add a folder and tags to scenes, then search or filter your collection.</li>
       <li><b>Live-linked particle trails.</b> New trails can follow changes to the source automatically. Detach a trail whenever you want to edit its particles independently.</li>
       <li><b>Particle trails.</b> Select a particle or shape and open Settings &rsaquo; Particle trail to leave fading particles behind its movement. Set the spacing and length, then create an editable trail.</li>
       <li><b>Draw in the view.</b> Use &ldquo;+ Sketch a path&rdquo; in Add to draw with a mouse or finger on an upright plane. Snap, mirror, smooth, close or erase your line, then add it as particles.</li>
@@ -425,6 +429,10 @@
   <div class="dialog-body">
     <p class="dialog-text muted">Every scene you make is kept here, in this browser. Click a picture to open that scene. To take a scene to another computer, use Save or Share.</p>
     <div id="scenes-status" class="status" role="status" aria-live="polite"></div>
+    <div class="scene-filters">
+      <label>Search <input id="scenes-search" type="search" placeholder="Name, folder or tag" aria-label="Search scenes"></label>
+      <label>Folder <select id="scenes-folder" aria-label="Filter scenes by folder"><option value="">All folders</option></select></label>
+    </div>
     <div id="scenes-grid" class="scene-grid"></div>
     <details class="deleted-scenes"><summary>Recently deleted scenes</summary>
       <p class="note">Up to eight deleted scenes are kept in this browser. Older backups are replaced; save important scenes as files too.</p>
