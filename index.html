@@ -6,7 +6,7 @@
 <title>Bloxd Particle Studio</title>
 <meta name="description" content="Place and colour Bloxd particles in 3D, build shapes out of them, group and animate them, and export code for a code block.">
 <link rel="icon" type="image/png" href="textures/glint.png">
-<link rel="stylesheet" href="css/style.css?v=68a3ab74">
+<link rel="stylesheet" href="css/style.css?v=145520bb">
 <!-- web only: start. "npm run build" writes the versions in here (tools/sources.mjs). START-HERE.html, the single file, has none of this. -->
 <!--
   The card that Discord and other chats show for a link to the page: a title, a line of words and a picture.
@@ -32,7 +32,7 @@
 -->
 <script type="importmap" id="versions">
 {"imports": {
-  "./js/app.js": "./js/app.js?v=4ab59d06",
+  "./js/app.js": "./js/app.js?v=977a7586",
   "./js/assets.js": "./js/assets.js?v=034af7d6",
   "./js/code-ui.js": "./js/code-ui.js?v=8bfbde2f",
   "./js/codegen.js": "./js/codegen.js?v=6328202a",
@@ -114,6 +114,7 @@
   "./js/share.js": "./js/share.js?v=848e9814",
   "./js/sketch.js": "./js/sketch.js?v=da85467c",
   "./js/timeline.js": "./js/timeline.js?v=8f7c4ae4",
+  "./js/trail-presets.js": "./js/trail-presets.js?v=f865b9aa",
   "./js/trails.js": "./js/trails.js?v=9347f9fb",
   "./js/trash.js": "./js/trash.js?v=c0980591",
   "./js/ui.js": "./js/ui.js?v=c34b0556",
@@ -131,7 +132,7 @@
 -->
 <script id="newest">
 (function () {
-  var mine = '69a59a4157b5';
+  var mine = '8e06cec522f0';
   if (!mine || !window.fetch || !/^https?:$/.test(location.protocol)) return;
   var asked = Date.now();
   fetch('version.txt', { cache: 'no-store' }).then(function (answer) {
@@ -403,6 +404,7 @@
   <div class="dialog-body about-body">
     <h3>What is new</h3>
     <ul class="steps" id="about-news">
+      <li><b>Trail presets.</b> Save a trail design in this browser and load it for a new or linked trail.</li>
       <li><b>Timeline markers.</b> Add labelled notes at important times, edit them and jump to them from the timeline.</li>
       <li><b>Edit motion paths.</b> Open a guide from Move along a path, adjust its corners and update the object&rsquo;s animation.</li>
       <li><b>Trail designer.</b> Choose a trail colour and particle size independently, and update the design of linked trails.</li>
